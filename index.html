@@ -372,7 +372,7 @@
                 <div id="listaCasas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
             </section>
 
-<section id="sec-financas" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="font-bold text-white mb-3">Controle de depósitos e saques</h2><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 text-xs"><label>Casa<select id="finCasa" class="w-full bg-voidbg p-2 rounded-lg"></select></label><label>Titular<select id="finTitular" class="w-full bg-voidbg p-2 rounded-lg"></select></label><label>Data inicial<input id="finInicio" type="date" class="w-full bg-voidbg p-2 rounded-lg"></label><label>Data final<input id="finFim" type="date" class="w-full bg-voidbg p-2 rounded-lg"></label><label>Tipo<select id="finTipo" class="w-full bg-voidbg p-2 rounded-lg"><option value="">Todos</option><option value="DEPOSITO">Depósitos</option><option value="SAQUE">Saques</option></select></label></div><button id="finLimpar" class="text-xs text-sky-300 mt-3" type="button">Limpar filtros</button><div id="finTotais" class="text-sm mono mt-3"></div><div class="overflow-x-auto mt-3"><table class="w-full text-xs text-left"><thead><tr class="text-slate-400"><th class="p-2">Data</th><th class="p-2">Casa</th><th class="p-2">Titular</th><th class="p-2">Tipo</th><th class="p-2 text-right">Valor</th></tr></thead><tbody id="historicoMov"></tbody></table></div></section>
+<section id="sec-financas" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="font-bold text-white mb-3">Controle de depósitos e saques</h2><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 text-xs"><label>Casa<select id="finCasa" class="w-full bg-voidbg p-2 rounded-lg"></select></label><label>Titular<select id="finTitular" class="w-full bg-voidbg p-2 rounded-lg"></select></label><label>Data inicial<input id="finInicio" type="date" class="w-full bg-voidbg p-2 rounded-lg"></label><label>Data final<input id="finFim" type="date" class="w-full bg-voidbg p-2 rounded-lg"></label><label>Tipo<select id="finTipo" class="w-full bg-voidbg p-2 rounded-lg"><option value="">Todos</option><option value="DEPOSITO">Depósitos</option><option value="SAQUE">Saques</option></select></label></div><button id="finLimpar" class="text-xs text-sky-300 mt-3" type="button">Limpar filtros</button><div id="finTotais" class="text-sm mono mt-3"></div><div class="overflow-x-auto mt-3"><table class="w-full text-xs text-left"><thead><tr class="text-slate-400"><th class="p-2">Data</th><th class="p-2">Casa</th><th class="p-2">Titular</th><th class="p-2">Tipo</th><th class="p-2 text-right">Valor</th><th class="p-2 text-right">Ações</th></tr></thead><tbody id="historicoMov"></tbody></table></div></section>
             <!-- 5. Registros de entradas avulsas e arbitragem -->
             <section id="sec-arbitragens" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="font-bold text-white mb-3"><i class="fa-solid fa-arrow-right-arrow-left text-neonGreen"></i> Registro de Arbitragens</h2><p class="text-xs text-slate-400 mb-3">Operações identificadas expressamente como arbitragem. Registros antigos sem classificação não são transferidos automaticamente.</p><div id="arbitragemResumo" class="text-sm text-amber-300 mb-3"></div><div id="listaArbitragens" class="space-y-2"></div><div id="paginacaoArbitragens" class="flex gap-2 items-center flex-wrap mt-4"></div></section>
             <!-- 5. Tabela de Entradas Recentes -->
@@ -1306,8 +1306,23 @@
                 const soma=t=>rows.filter(m=>m.tipo===t).reduce((a,m)=>a+Number(m.valor),0);
                 document.getElementById('finTotais').textContent='Depósitos: '+formatBRL(soma('DEPOSITO'))+' | Saques: '+formatBRL(soma('SAQUE'));
                 const tbody=document.getElementById('historicoMov');tbody.replaceChildren();
-                for(const m of rows){const c=obterCasaPorId(m.casaId),tr=document.createElement('tr');tr.className='border-t border-darkborder';for(const [i,v] of [m.data.split('-').reverse().join('/'),c.nome,c.conta,m.tipo==='DEPOSITO'?'Depósito':'Saque',formatBRL(m.valor)].entries()){const td=document.createElement('td');td.className='p-2 '+(i===4?'text-right mono':'');td.textContent=v;tr.append(td)}tbody.append(tr)}
-                if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='p-3 text-slate-400';td.textContent='Nenhuma movimentação encontrada.';tr.append(td);tbody.append(tr)}
+                for(const m of rows){const c=obterCasaPorId(m.casaId),tr=document.createElement('tr');tr.className='border-t border-darkborder';for(const [i,v] of [m.data.split('-').reverse().join('/'),c.nome,c.conta,m.tipo==='DEPOSITO'?'Depósito':'Saque',formatBRL(m.valor)].entries()){const td=document.createElement('td');td.className='p-2 '+(i===4?'text-right mono':'');td.textContent=v;tr.append(td)}
+ const td=document.createElement('td');td.className='p-2 text-right whitespace-nowrap';
+ for(const [label,cls,excluir] of [['Editar','text-sky-300',false],['Excluir','text-red-400',true]]){
+ const btn=document.createElement('button');btn.type='button';btn.className='px-2 py-1 rounded border border-darkborder ml-1 '+cls;btn.textContent=label;
+ btn.onclick=async()=>{
+ const desc=(m.tipo==='DEPOSITO'?'Depósito':'Saque')+' — '+c.nome+' / '+c.conta+' — '+m.data.split('-').reverse().join('/')+' — '+formatBRL(m.valor);
+ let valor=null;
+ if(excluir){if(!confirm('Excluir definitivamente este lançamento?\n'+desc))return;}
+ else{const raw=prompt('Corrigir valor: '+desc+'\nInforme o novo valor em reais:',Number(m.valor).toFixed(2).replace('.',','));if(raw===null)return;
+ const v=raw.trim().replace(',','.');if(!/^\d+(?:\.\d{1,2})?$/.test(v)||!Number.isFinite(Number(v))||Number(v)<=0){alert('Informe um valor positivo com até duas casas decimais.');return;}valor=Number(v);if(valor===Number(m.valor))return;
+ if(!confirm(desc+'\nNovo valor: '+formatBRL(valor)+'\nConfirmar correção?'))return;}
+ btn.disabled=true;
+ try{if(typeof window.arbitbetCorrigirMovimentacao!=='function')throw Error('Sincronização ainda indisponível.');await window.arbitbetCorrigirMovimentacao(m,valor);mostrarFeedback(excluir?'Movimentação excluída.':'Movimentação corrigida.');}
+ catch(e){alert(e.message);}finally{btn.disabled=false;}
+ };td.append(btn);
+ }tr.append(td);tbody.append(tr)}
+                if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='p-3 text-slate-400';td.textContent='Nenhuma movimentação encontrada.';tr.append(td);tbody.append(tr)}
             }
             for(const id of ['finCasa','finTitular','finInicio','finFim','finTipo'])document.getElementById(id).addEventListener('change',renderizarHistoricoFinanceiro);
             document.getElementById('finLimpar').onclick=()=>{for(const id of ['finCasa','finTitular','finInicio','finFim','finTipo'])document.getElementById(id).value='';renderizarHistoricoFinanceiro();};
