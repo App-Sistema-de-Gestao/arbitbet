@@ -448,7 +448,10 @@
 
                 <div>
                     <label class="block text-xs text-slate-400 mb-1">Tipo / Mercado (Ex: Arbitragem Futebol, Entrada Avulsa NBA)</label>
-                    <input id="entradaMercado" type="text" required placeholder="Ex: Arbitragem Over 2.5" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-neonGreen" />
+                    <input id="entradaMercado" type="text" required placeholder="Ex: Arbitragem Over 2.5" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-neonGreen" /></div>
+                <div>
+                    <label for="entradaLinkBilhete" class="block text-xs text-slate-400 mb-1">Link do bilhete (opcional)</label>
+                    <input id="entradaLinkBilhete" type="url" placeholder="https://..." class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-neonGreen" autocomplete="off" />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -879,7 +882,7 @@
                             <div class="font-semibold text-white">${escapeHtml(casa.nome)}</div>
                             <div class="text-[11px] text-slate-400">${escapeHtml(casa.conta)}</div>
                         </td>
-                        <td class="py-3 px-4 text-slate-200">${escapeHtml(item.mercado)}</td>
+                        <td class="py-3 px-4 text-slate-200">${renderMercadoComLink(item)}</td>
                         <td class="py-3 px-4 text-right text-slate-200">${item.categoria==='RODADAS_GRATIS'?'—':Number(item.odd).toFixed(2)}</td>
                         <td class="py-3 px-4 text-right text-slate-200">${formatBRL(item.stake)}</td>
                         <td class="py-3 px-4 text-center">
@@ -900,7 +903,7 @@
                 });
 
                 document.querySelectorAll('.btn-finalizar-entrada').forEach(btn=>btn.addEventListener('click',()=>{const e=estado.entradas.find(x=>x.id===btn.dataset.final);if(!e)return;document.getElementById('liquidarId').value=e.id;document.getElementById('liquidarDescricao').textContent=e.mercado+' — '+obterCasaPorId(e.casaId).nome+' — Stake '+formatBRL(e.stake);document.getElementById('liquidarResultado').value='GREEN';document.getElementById('liquidarRetorno').value='';atualizarLiquidacao();abrirModal('modalLiquidar');}));
-                document.querySelectorAll('.btn-editar-entrada').forEach(btn=>btn.addEventListener('click',()=>{const e=estado.entradas.find(x=>x.id===btn.dataset.edit);if(!e)return;document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaOdd').value=e.odd;document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';atualizarCamposResultadoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';atualizarPreviewEntrada();abrirModal('modalEntrada');}));
+                document.querySelectorAll('.btn-editar-entrada').forEach(btn=>btn.addEventListener('click',()=>{const e=estado.entradas.find(x=>x.id===btn.dataset.edit);if(!e)return;document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd;document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';atualizarCamposResultadoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';atualizarPreviewEntrada();abrirModal('modalEntrada');}));
                 document.querySelectorAll('.btn-excluir-entrada').forEach((btn) => {
                     btn.addEventListener('click', async () => {
                         const id = btn.getAttribute('data-del');
@@ -1160,6 +1163,14 @@
                 el.classList.remove('flex');
             }
 
+            function linkBilheteSeguro(valor) {
+                if(typeof valor!=='string'||!valor.trim())return '';
+                try{const url=new URL(valor.trim());return ['https:','http:'].includes(url.protocol)&&url.hostname&&!url.username&&!url.password?url.href:'';}catch{return '';}
+            }
+            function renderMercadoComLink(item){
+                const nome=escapeHtml(item.mercado),url=linkBilheteSeguro(item.linkBilhete);
+                return url?'<a class="text-sky-400 underline hover:text-sky-300" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer" title="Abrir bilhete em outra aba">'+nome+' <span aria-hidden="true">↗</span></a>':nome;
+            }
             function escapeHtml(str) {
                 return String(str || '')
                     .replace(/&/g, '&amp;')
@@ -1205,7 +1216,7 @@
             // Modais Entrada
             document.getElementById('btnAbrirEntrada').addEventListener('click', () => {
                 document.getElementById('entradaData').value = dataLocal();
-                document.getElementById('entradaMercado').value = '';
+                document.getElementById('entradaMercado').value = '';document.getElementById('entradaLinkBilhete').value = '';
                 document.getElementById('entradaOdd').value = '1.95';
                 document.getElementById('entradaStake').value = '150.00';
                 document.getElementById('entradaEditId').value = '';document.getElementById('entradaCategoria').value='AVULSA';
@@ -1236,8 +1247,12 @@
                 const precisaReservarSaldo=resultadoEscolhido==='PENDENTE' && (!anterior || anterior.resultado!=='PENDENTE' || anterior.casaId!==casaEscolhida || stakeEscolhida>Number(anterior.stake));
                 if(!Number.isFinite(stakeEscolhida)||(!gratis&&stakeEscolhida<=0)){alert('Informe um valor apostado válido.');return;}
                 if(precisaReservarSaldo && stakeEscolhida>disponivelCasa(casaEscolhida)+creditoAnterior){alert('Saldo disponível insuficiente nesta casa.');return;}
+                const linkDigitado=document.getElementById('entradaLinkBilhete').value.trim();
+                const linkBilhete=linkBilheteSeguro(linkDigitado);
+                if(linkDigitado&&!linkBilhete){alert('Informe um link HTTP ou HTTPS válido, sem credenciais no endereço.');return;}
                 const nova={categoria:document.getElementById('entradaCategoria').value,id:editId||'e_'+Date.now(),data:document.getElementById('entradaData').value,casaId:casaEscolhida,mercado:document.getElementById('entradaMercado').value.trim(),odd:gratis?null:Number(document.getElementById('entradaOdd').value),stake:stakeEscolhida,resultado:resultadoEscolhido,retornoRecebido:retornoEscolhido,finalizadaEm:resultadoEscolhido==='PENDENTE'?undefined:(anterior?.finalizadaEm||new Date().toISOString())};
-                if(anterior)Object.assign(anterior,nova);else estado.entradas.push(nova);
+                if(linkBilhete)nova.linkBilhete=linkBilhete;
+                if(anterior){Object.assign(anterior,nova);if(!linkBilhete)delete anterior.linkBilhete;}else estado.entradas.push(nova);
                 salvarEstado();
                 renderizarTudo();
                 fecharModal('modalEntrada');
