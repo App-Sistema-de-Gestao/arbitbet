@@ -555,3 +555,20 @@ export async function gravarMigracaoControlada({base, candidato, revisaoEsperada
   }catch(e){throw Error('Gravação retornou revisão '+revisao+'; verificação posterior falhou. Consulte a nuvem antes de qualquer nova tentativa. '+e.message);}
   return {revisao,estado:destino};
 }
+
+export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado){
+ if(confirmado!==true||!anterior?.id||!['DEPOSITO','SAQUE'].includes(anterior.tipo))throw Error('Movimentação ou confirmação inválida.');
+ if(valor!==null&&(!Number.isFinite(valor)||valor<=0||Math.abs(valor*100-Math.round(valor*100))>1e-6))throw Error('Valor inválido.');
+ const uid=usuarioAtual().uid,ref=pathFor(uid);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(auth?.currentUser?.uid!==uid||!snap.exists())throw Error('Conta ou nuvem indisponível.');
+  const cloud=snap.data();validarEstado(cloud);
+  if(!Number.isInteger(cloud.revisao)||cloud.revisao<1)throw Error('Revisão inválida.');
+  const found=cloud.movimentacoes.find(x=>x.id===anterior.id);
+  if(!found||!equal(found,anterior))throw Error('Movimentação ausente ou alterada na nuvem. Confira antes de corrigir.');
+  const movimentacoes=valor===null?cloud.movimentacoes.filter(x=>x.id!==anterior.id):cloud.movimentacoes.map(x=>x.id===anterior.id?{...x,valor}:x);
+  const next={...cloud,movimentacoes,revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
+  tx.set(ref,next);return next;
+ });
+}
