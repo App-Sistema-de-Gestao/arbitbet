@@ -1,5 +1,5 @@
 // Interface experimental da nuvem: somente branch feature/firebase-sync-testes.
-import { gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
+import { corrigirMovimentacaoConfirmada, gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
 
 const config = {
   apiKey: 'AIzaSyD-PNK3A4AoMhqNaj2yEgz_rjjyFBhhj1I',
@@ -718,6 +718,22 @@ function start(){
    };
   }catch(e){if(active()){status.textContent='Acesso aguardando conferência: '+e.message;retry.classList.remove('hidden');retry.onclick=()=>{if(active())void prepare(user,epoch);};}}
  }
+ window.arbitbetCorrigirMovimentacao=async (anterior,valor)=>{
+  if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
+  const uid=currentUid,epoch=authEpoch,local=window.arbitbetCloudBridge.get();
+  if(!sameState(local,syncBaseline))throw Error('Aguarde a sincronização das alterações pendentes.');
+  const mov=local.movimentacoes.find(x=>x.id===anterior.id);
+  if(!mov||!sameState({...local,movimentacoes:[mov]},{...local,movimentacoes:[anterior]}))throw Error('Lançamento alterado. Confira novamente.');
+  syncBusy=true;
+  try{
+   downloadJson(local,'arbitbet-antes-corrigir-movimentacao');
+   const next=await corrigirMovimentacaoConfirmada(mov,valor,true);
+   if(epoch!==authEpoch||uid!==currentUid)throw Error('Sessão alterada. Confira a nuvem.');
+   if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante correção. Confira diferenças.');throw Error('Correção registrada na nuvem; confira alterações locais.');}
+   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes});
+   remote=next;startSafeSync(next);
+  }finally{syncBusy=false;}
+ };
  window.arbitbetExcluirEntrada=async id=>{
   if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
   const uid=currentUid,epoch=authEpoch,local=window.arbitbetCloudBridge.get();
