@@ -325,7 +325,7 @@
                         <div>
                             <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-chart-area text-neonGreen"></i>
-                                Evolução do Patrimônio & Lucro Acumulado
+                                Lucro Acumulado
                             </h2>
                             <p class="text-xs text-slate-400">Curva progressiva das operações registradas</p>
                         </div>
@@ -334,7 +334,7 @@
                                 <span class="w-2.5 h-0.5 bg-neonGreen inline-block"></span> Lucro Acum.
                             </span>
                             <span class="flex items-center gap-1.5 text-amber-300">
-                                <span class="w-2.5 h-0.5 bg-amber-300 inline-block"></span> Patrimônio
+                                <span class="w-2.5 h-0.5 bg-amber-300 inline-block"></span> Patrimônio (gráfico abaixo)
                             </span>
                         </div>
                     </div>
@@ -376,6 +376,7 @@
                     </div>
                     <div id="gridCalendario" class="grid grid-cols-7 gap-1.5 flex-1"></div>
                 </section>
+                <section id="painelBanca" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="text-sm sm:text-base font-bold text-white mb-3">Evolução da Banca</h2><p class="text-xs text-slate-400 mb-3">Patrimônio incluindo movimentações e resultados</p><div class="relative w-full h-64 sm:h-72 bg-voidbg/80 rounded-xl border border-darkborder p-2"><canvas id="graficoBanca" class="w-full h-full block"></canvas></div></section>
             </div>
 
             <!-- 4. Casas de Apostas / Contas -->
@@ -1080,7 +1081,11 @@
             }
 
             function renderizarGrafico() {
-                const canvas = document.getElementById('graficoEvolucao');
+                desenharGraficoPainel('graficoEvolucao',false);
+                desenharGraficoPainel('graficoBanca',true);
+            }
+            function desenharGraficoPainel(id,banca) {
+                const canvas = document.getElementById(id);
                 const parent = canvas.parentElement;
                 const dpr = window.devicePixelRatio || 1;
                 const width = parent.clientWidth - 16;
@@ -1116,7 +1121,7 @@
                 const plotW = Math.max(20, width - padLeft - padRight);
                 const plotH = Math.max(20, height - padTop - padBottom);
 
-                const todosValores = [...pontosLucro, ...pontosPatrimonio];
+                const todosValores = banca ? pontosPatrimonio : pontosLucro;
                 let minVal = Math.min(...todosValores);
                 let maxVal = Math.max(...todosValores);
                 if (minVal === maxVal) {
@@ -1156,6 +1161,7 @@
                     return padTop + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
                 };
 
+                if(!banca){
                 // Área sob linha de Lucro Acumulado
                 ctx.beginPath();
                 pontosLucro.forEach((val, idx) => {
@@ -1174,18 +1180,6 @@
                 ctx.fillStyle = grad;
                 ctx.fill();
 
-                // Linha Patrimônio
-                ctx.beginPath();
-                ctx.strokeStyle = '#fbbf24';
-                ctx.lineWidth = 2;
-                pontosPatrimonio.forEach((val, idx) => {
-                    const x = getX(idx);
-                    const y = getY(val);
-                    if (idx === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-
                 // Linha Lucro Acumulado
                 ctx.beginPath();
                 ctx.strokeStyle = '#00ff80';
@@ -1198,16 +1192,30 @@
                 });
                 ctx.stroke();
 
+                } else {
+                // Linha Patrimônio
+                ctx.beginPath();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                pontosPatrimonio.forEach((val, idx) => {
+                    const x = getX(idx);
+                    const y = getY(val);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                }
                 // Pontos e rótulos do eixo X
                 ctx.fillStyle = '#94a3b8';
                 ctx.font = '10px "JetBrains Mono", monospace';
                 const passoLabel = Math.max(1, Math.ceil(labels.length / 6));
 
-                pontosLucro.forEach((val, idx) => {
+                (banca?pontosPatrimonio:pontosLucro).forEach((val, idx) => {
                     const x = getX(idx);
                     const y = getY(val);
                     ctx.beginPath();
-                    ctx.fillStyle = val >= 0 ? '#00ff80' : '#ff3b6b';
+                    ctx.fillStyle = banca ? '#fbbf24' : val >= 0 ? '#00ff80' : '#ff3b6b';
                     ctx.arc(x, y, 3.5, 0, Math.PI * 2);
                     ctx.fill();
 
