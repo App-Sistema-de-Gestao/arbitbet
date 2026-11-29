@@ -676,6 +676,7 @@
             if(['diario','mensal','anual','tudo'].includes(painelPrefs.periodo))periodoAtual=painelPrefs.periodo;
             if(['todas','diversas','arbitragens'].includes(painelPrefs.modalidade))modalidadePainel=painelPrefs.modalidade;
             function salvarPrefsPainel(){try{localStorage.setItem(painelPrefsKey,JSON.stringify({periodo:periodoAtual,modalidade:modalidadePainel,meta:document.getElementById('painelMeta').value,stop:document.getElementById('painelStop').value}));}catch{}}
+            function dataResultadoPainel(e){return String(e.data||e.finalizadaEm||'').slice(0,10);}
             function modalidadeValidaPainel(e){return modalidadePainel==='todas'||(e.categoria==='ARBITRAGEM')===(modalidadePainel==='arbitragens');}
             function progressoLimitesPainel(pnl,meta,stop){const total=meta+stop,zero=total?100*stop/total:50,pos=total?Math.max(0,Math.min(100,100*(pnl+stop)/total)):zero;return {zero,pos,estado:meta>0&&pnl>=meta?'Meta batida':stop>0&&pnl<=-stop?'Stop atingido':'Em andamento'};}
             let mesExibido = new Date(2026, 10, 1); // Novembro 2026
@@ -757,7 +758,7 @@
 
                 return entradas.filter((item) => {
                     if (!item.data || item.resultado==='PENDENTE') return false;
-                    const dataResultado=(item.categoria==='RODADAS_GRATIS'?item.data:(item.finalizadaEm||item.data)).slice(0,10);
+                    const dataResultado=dataResultadoPainel(item);
                     if (!modalidadeValidaPainel(item)) return false;
                     if (periodoAtual==='tudo') return true;
                     if (periodoAtual === 'diario') {
@@ -788,7 +789,7 @@
             }
 
             function atualizarLimitesPainel(){
-const hoje=dataLocal(),pnl=Math.round(estado.entradas.filter(e=>modalidadeValidaPainel(e)&&e.resultado!=='PENDENTE'&&(e.categoria==='RODADAS_GRATIS'?e.data||'':e.finalizadaEm||e.data||'').slice(0,10)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0)*100)/100;
+const hoje=dataLocal(),pnl=Math.round(estado.entradas.filter(e=>modalidadeValidaPainel(e)&&e.resultado!=='PENDENTE'&&dataResultadoPainel(e)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0)*100)/100;
 const el=id=>document.getElementById(id),meta=Math.max(0,Number(el('painelMeta').value)||0),stop=Math.max(0,Number(el('painelStop').value)||0),p=progressoLimitesPainel(pnl,meta,stop);
 el('painelLimitesStatus').textContent=formatPnlBRL(pnl)+' · '+p.estado;el('painelLimitesStatus').style.color=pnl<0?'#ff3b6b':'#00ff80';
 el('painelZero').style.left=p.zero+'%';Object.assign(el('painelProgresso').style,{left:Math.min(p.zero,p.pos)+'%',width:Math.abs(p.pos-p.zero)+'%',background:pnl<0?'#ff3b6b':'#00ff80'});
@@ -1177,7 +1178,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
 
                 estado.entradas.forEach((e) => {
                     if (!e.data || !modalidadeValidaPainel(e)) return;
-                    const [y, m, d] = (e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data)).slice(0,10).split('-').map(Number);
+                    const [y, m, d] = dataResultadoPainel(e).split('-').map(Number);
                     if (y === ano && (m - 1) === mes) {
                         const pnl = calcularPnlEntrada(e);
                         if(e.resultado==='PENDENTE')return;
@@ -1255,7 +1256,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 ctx.clearRect(0, 0, width, height);
 
                 const eventos = [
-                    ...estado.entradas.filter(e=>e.resultado!=='PENDENTE').map(e=>({data:e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data),pnl:calcularPnlEntrada(e),pnlFiltrado:modalidadeValidaPainel(e)?calcularPnlEntrada(e):0,fluxo:0})),
+                    ...estado.entradas.filter(e=>e.resultado!=='PENDENTE').map(e=>({data:dataResultadoPainel(e),pnl:calcularPnlEntrada(e),pnlFiltrado:modalidadeValidaPainel(e)?calcularPnlEntrada(e):0,fluxo:0})),
                     ...estado.movimentacoes.map(m=>({data:m.data,pnl:0,fluxo:(m.tipo==='SAQUE'?-1:1)*Number(m.valor)}))
                 ].sort((a,b)=>a.data.localeCompare(b.data));
                 const bancaBase = estado.casas.reduce((acc,c)=>acc+(Number(c.bancaInicial)||0),0);
