@@ -163,6 +163,11 @@
 #gridCalendario > div > div:first-child > span:nth-child(2){padding:0;white-space:nowrap;background:transparent;font-size:clamp(7px,1vw,10px)}
 #gridCalendario > div > div:last-child > span{font-size:clamp(9px,1.4vw,13px)}
 @media(max-width:480px){#gridCalendario{gap:3px}#gridCalendario > div{padding:3px;border-radius:7px}}
+
+#sec-resumo > .neon-card,#sec-grafico,#sec-calendario,#graficoBanca{transition:box-shadow .18s,border-color .18s,filter .18s}
+#sec-resumo > .neon-card:is(:hover,:active,.painel-toque),#sec-grafico:is(:hover,:active,.painel-toque),#sec-calendario:is(:hover,:active,.painel-toque),.painel-grafico-banca:is(:hover,:active,.painel-toque){border-color:#00ff80!important;box-shadow:0 0 18px #00ff8055,inset 0 0 10px #00ff8014!important}
+#sec-grafico:is(:hover,:active,.painel-toque) canvas{filter:drop-shadow(0 0 5px #00ff80)}
+.painel-grafico-banca:is(:hover,:active,.painel-toque) canvas{filter:drop-shadow(0 0 5px #fbbf24)}
 </style>
 </head>
 <body class="min-h-screen flex flex-col"><div style="position:relative;z-index:1;background:#854d0e;color:white;text-align:center;padding:6px;font-size:12px">HOMOLOGAÇÃO LOCAL — somente dados fictícios — Firebase desativado</div>
@@ -1237,51 +1242,18 @@
                     return padTop + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
                 };
 
-                if(!banca){
-                // Área sob linha de Lucro Acumulado
+                const valores=banca?pontosPatrimonio:pontosLucro;
                 ctx.beginPath();
-                pontosLucro.forEach((val, idx) => {
-                    const x = getX(idx);
-                    const y = getY(val);
-                    if (idx === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                });
-                ctx.lineTo(getX(pontosLucro.length - 1), padTop + plotH);
-                ctx.lineTo(getX(0), padTop + plotH);
-                ctx.closePath();
-
-                const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
-                grad.addColorStop(0, 'rgba(0, 255, 128, 0.24)');
-                grad.addColorStop(1, 'rgba(0, 255, 128, 0.0)');
-                ctx.fillStyle = grad;
-                ctx.fill();
-
-                // Linha Lucro Acumulado
-                ctx.beginPath();
-                ctx.strokeStyle = '#00ff80';
-                ctx.lineWidth = 2.5;
-                pontosLucro.forEach((val, idx) => {
-                    const x = getX(idx);
-                    const y = getY(val);
-                    if (idx === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-
-                } else {
-                // Linha Patrimônio
-                ctx.beginPath();
-                ctx.strokeStyle = '#fbbf24';
-                ctx.lineWidth = 2;
-                pontosPatrimonio.forEach((val, idx) => {
-                    const x = getX(idx);
-                    const y = getY(val);
-                    if (idx === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-
+                ctx.strokeStyle=banca?'#fbbf24':'#00ff80';
+                ctx.lineWidth=2.5;
+                ctx.lineCap='round';ctx.lineJoin='round';
+                ctx.moveTo(getX(0),getY(valores[0]));
+                if(valores.length===1){ctx.moveTo(padLeft,getY(valores[0]));ctx.lineTo(padLeft+plotW,getY(valores[0]));}
+                for(let k=1;k<valores.length;k++){
+                    const x0=getX(k-1),x1=getX(k),y0=getY(valores[k-1]),y1=getY(valores[k]),dx=(x1-x0)/3;
+                    ctx.bezierCurveTo(x0+dx,y0,x1-dx,y1,x1,y1);
                 }
+                ctx.stroke();
                 // Pontos e rótulos do eixo X
                 ctx.fillStyle = '#94a3b8';
                 ctx.font = '10px "JetBrains Mono", monospace';
@@ -1289,11 +1261,6 @@
 
                 (banca?pontosPatrimonio:pontosLucro).forEach((val, idx) => {
                     const x = getX(idx);
-                    const y = getY(val);
-                    ctx.beginPath();
-                    ctx.fillStyle = banca ? '#fbbf24' : val >= 0 ? '#00ff80' : '#ff3b6b';
-                    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-                    ctx.fill();
 
                     if (idx % passoLabel === 0 || idx === labels.length - 1) {
                         ctx.fillStyle = '#94a3b8';
@@ -1665,6 +1632,10 @@
             renderizarTudo();
         })();
     </script>
-    <script>document.getElementById("loginOverlay").style.display="none";</script>
+    <script>document.getElementById("loginOverlay").style.display="none";
+document.getElementById('graficoBanca').closest('.neon-card').classList.add('painel-grafico-banca');
+const cards=document.querySelectorAll('#sec-resumo > .neon-card,#sec-grafico,#sec-calendario,.painel-grafico-banca');
+cards.forEach(c=>{c.addEventListener('pointerdown',()=>c.classList.add('painel-toque'));for(const e of ['pointerup','pointercancel','pointerleave'])c.addEventListener(e,()=>c.classList.remove('painel-toque'));});
+</script>
 </body>
 </html>
