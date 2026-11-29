@@ -395,7 +395,36 @@
                     })();
                 </script>
             </section>
-            <section id="sec-arbitragens" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="font-bold text-white mb-3"><i class="fa-solid fa-arrow-right-arrow-left text-neonGreen"></i> Arbitragens</h2><p class="text-xs text-slate-400 mb-3">Operações identificadas expressamente como arbitragem. Registros antigos sem classificação não são transferidos automaticamente.</p><div id="arbitragemResumo" class="text-sm text-amber-300 mb-3"></div><div id="listaArbitragens" class="space-y-2"></div><div id="paginacaoArbitragens" class="flex gap-2 items-center flex-wrap mt-4"></div></section>
+            <section id="sec-arbitragens" class="neon-card rounded-2xl p-4 sm:p-5"><div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div>
+        <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2"><i class="fa-solid fa-arrow-right-arrow-left text-neonGreen"></i> Arbitragens</h2>
+        <p class="text-xs text-slate-400">Entradas agrupadas por arbitragem, da mais recente para a mais antiga.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2"><select id="filtroCasaArbitragem" aria-label="Casa da arbitragem" class="bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen">
+                            <option value="TODAS">Todas as casas</option>
+                        </select>
+                        <select id="filtroResultadoArbitragem" aria-label="Resultado da arbitragem" class="bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen">
+                            <option value="TODOS">Todos</option>
+                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
+                            <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
+                        </select></div>
+</div><div id="arbitragemResumo" class="text-sm text-amber-300 mb-3"></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de arbitragens">
+                    <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
+                        <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
+                            <tr>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder">Data</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder">Casa / Conta</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder">Mercado / Tipo</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-right">Odd</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-right">Stake</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-center">Resultado</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-right">P&amp;L</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="listaArbitragens" class="text-xs sm:text-sm mono"></tbody>
+                    </table>
+                </div><div id="paginacaoArbitragens" class="flex gap-2 items-center flex-wrap mt-4"></div></section>
             <!-- 5. Tabela de Entradas Recentes -->
             <section id="sec-entradas" class="neon-card rounded-2xl p-4 sm:p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -816,6 +845,10 @@
                     selectFiltro.value = valorAtual;
                 }
 
+                const filtroArbitragem=document.getElementById('filtroCasaArbitragem');
+                const filtroAtual=filtroArbitragem.value;
+                filtroArbitragem.replaceChildren(...[...selectFiltro.options].map(option=>option.cloneNode(true)));
+                filtroArbitragem.value=[...filtroArbitragem.options].some(option=>option.value===filtroAtual)?filtroAtual:'TODAS';
                 const selectModal = document.getElementById('entradaCasa');
                 selectModal.innerHTML = '';
                 estado.casas.forEach((casa) => {
@@ -839,58 +872,117 @@
                 for(let n=1;n<=max;n++)botao(String(n),n,n===paginas[tipo]);
                 botao('Próxima',paginas[tipo]+1,paginas[tipo]===max);
             }
+            function agruparArbitragens(entradas) {
+                const grupos=new Map();
+                entradas.forEach((entrada,ordem)=>{
+                    if(entrada.categoria!=='ARBITRAGEM')return;
+                    const id=entrada.arbitragemId||entrada.id;
+                    const grupo=grupos.get(id)||{entradas:[],registradaEm:0,ordem};
+                    const registradaEm=Date.parse(entrada.registradaEm)||0;
+                    grupo.entradas.push(entrada);
+                    grupo.registradaEm=Math.max(grupo.registradaEm,registradaEm);
+                    grupo.ordem=ordem;
+                    grupos.set(id,grupo);
+                });
+                return [...grupos.values()].sort((a,b)=>b.registradaEm-a.registradaEm||b.ordem-a.ordem);
+            }
+
             function renderizarArbitragens(){
-                const groups = new Map();
-                for (const entry of estado.entradas.filter(e=>e.categoria==='ARBITRAGEM').sort((a,b)=>b.data.localeCompare(a.data))) {
-                    const key=entry.arbitragemId || entry.id;
-                    if(!groups.has(key))groups.set(key,[]);
-                    groups.get(key).push(entry);
-                }
+                const casaFiltro=document.getElementById('filtroCasaArbitragem').value;
+                const resultadoFiltro=document.getElementById('filtroResultadoArbitragem').value;
+                const grupos=agruparArbitragens(estado.entradas).map(grupo=>({
+                    ...grupo,
+                    entradas:grupo.entradas.filter(entrada=>{
+                        const casaValida=casaFiltro==='TODAS'||entrada.casaId===casaFiltro;
+                        const resultadoValido=resultadoFiltro==='TODOS'||(resultadoFiltro==='REEMBOLSO'?['REEMBOLSO','ANULADA'].includes(entrada.resultado):entrada.resultado===resultadoFiltro);
+                        return casaValida&&resultadoValido;
+                    })
+                })).filter(grupo=>grupo.entradas.length);
+                paginas.arbitragens=Math.min(paginas.arbitragens,Math.max(1,Math.ceil(grupos.length/10)));
                 const list=document.getElementById('listaArbitragens');
                 list.replaceChildren();
-                document.getElementById('arbitragemResumo').textContent=groups.size+' arbitragem(ns)';
-                montarPaginacao('paginacaoArbitragens',groups.size,'arbitragens');
-                for(const entries of [...groups.values()].slice((paginas.arbitragens-1)*10,paginas.arbitragens*10)){
-                    const card=document.createElement('article');
-                    card.className='p-3 rounded-xl bg-voidbg border border-darkborder space-y-2';
-                    const heading=document.createElement('h3');
-                    heading.className='font-semibold text-white';
-                    heading.textContent=entries[0].data+' · '+entries.length+' entrada(s) · P&L '+formatPnlBRL(entries.reduce((sum,e)=>sum+calcularPnlEntrada(e),0));
-                    card.append(heading);
-                    for(const e of entries){
-                        const line=document.createElement('div');
-                        line.className='flex flex-wrap gap-2 items-center text-sm';
-                        const label=document.createElement('span');
-                        const casa=obterCasaPorId(e.casaId);
-                        label.textContent=casa.nome+' ('+casa.conta+') · '+e.mercado+' · '+(e.tipoAposta||'BACK')+' '+(e.odd==null?'—':Number(e.odd).toFixed(3))+' · '+formatBRL(e.stake)+' · '+e.resultado;
-                        line.append(label);
-                        const link=linkBilheteSeguro(e.linkBilhete||'');
-                        if(link){
-                            const anchor=document.createElement('a');
-                            anchor.href=link;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent='Bilhete';
-                            line.append(anchor);
+                document.getElementById('arbitragemResumo').textContent=grupos.length+' arbitragem(ns)';
+                montarPaginacao('paginacaoArbitragens',grupos.length,'arbitragens');
+
+                function cell(row,value,style=''){
+                    const td=document.createElement('td');
+                    td.className='py-3 px-4 border-b border-darkborder/60 '+style;
+                    td.textContent=value;
+                    row.append(td);
+                    return td;
+                }
+                function action(label,color,handler,icon){
+                    const button=document.createElement('button');
+                    button.type='button';
+                    button.className='px-2 py-1 rounded transition '+color;
+                    button.title=label;
+                    button.setAttribute('aria-label',label);
+                    if(icon){
+                        const mark=document.createElement('i');
+                        mark.className='fa-solid '+icon;
+                        mark.setAttribute('aria-hidden','true');
+                        button.append(mark);
+                    }else button.textContent=label;
+                    button.onclick=handler;
+                    return button;
+                }
+                if(!grupos.length){
+                    const row=list.insertRow();
+                    cell(row,'Nenhuma entrada encontrada para os filtros selecionados.','text-center text-slate-400').colSpan=8;
+                    return;
+                }
+                for(const {entradas} of grupos.slice((paginas.arbitragens-1)*10,paginas.arbitragens*10)){
+                    const group=list.insertRow();
+                    const total=entradas.reduce((sum,entrada)=>sum+calcularPnlEntrada(entrada),0);
+                    cell(group,entradas[0].data+' · '+entradas.length+' entrada(s) · P&L '+formatPnlBRL(total),'bg-voidbg font-semibold text-slate-200').colSpan=8;
+                    for(const entrada of entradas){
+                        const row=list.insertRow();
+
+                        const casa=obterCasaPorId(entrada.casaId);
+                        const pnl=calcularPnlEntrada(entrada);
+                        const resultado=entrada.resultado||'';
+                        const rowTone=resultado==='PENDENTE'?'border-l-4 border-amber-400':pnl>0?'row-green':pnl<0?'row-red':'border-l-4 border-slate-500';
+                        row.className=rowTone+' hover:brightness-110 transition';
+                        const dateParts=String(entrada.data||'').split('-');
+                        cell(row,dateParts.length===3?dateParts.reverse().join('/'):entrada.data||'','whitespace-nowrap text-slate-300');
+                        const conta=cell(row,'','whitespace-nowrap');
+                        const nome=document.createElement('div');
+                        nome.className='font-semibold text-white';nome.textContent=casa.nome;
+                        const titular=document.createElement('div');
+                        titular.className='text-[11px] text-slate-400';titular.textContent=casa.conta;
+                        conta.append(nome,titular);
+                        const mercado=cell(row,'','text-slate-200');
+                        mercado.innerHTML=renderMercadoComLink(entrada);
+                        if(entrada.tipoAposta){
+                            const type=document.createElement('small');
+                            type.className='block text-[11px] text-slate-400';
+                            type.textContent=entrada.tipoAposta;
+                            mercado.append(type);
                         }
-                        const edit=document.createElement('button');
-                        edit.type='button';edit.className='px-2 py-1 text-neonGreen';
-                        edit.textContent=e.resultado==='PENDENTE'?'Finalizar entrada':'Editar liquidação';
-                        edit.onclick=()=>abrirLiquidacao(e);
-                        line.append(edit);
-                        const details=document.createElement('button');
-                        details.type='button';details.className='px-2 py-1 text-sky-300';details.textContent='Editar entrada';details.onclick=()=>editarEntrada(e);
-                        const remove=document.createElement('button');
-                        remove.type='button';remove.className='px-2 py-1 text-neonRed';remove.textContent='Excluir entrada';
-                        remove.onclick=async()=>{
+                        cell(row,entrada.odd==null?'—':Number(entrada.odd).toFixed(3),'text-right');
+                        cell(row,formatBRL(entrada.stake),'whitespace-nowrap text-right');
+                        const statusStyle=resultado==='PENDENTE'?'status-pending':resultado==='CASHOUT'?'status-cashout':['GREEN','GREEN_PA'].includes(resultado)?'status-green':resultado==='RED'?'status-red':'';
+                        const badge=document.createElement('span');
+                        badge.className='inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide '+statusStyle;
+                        badge.textContent=resultado.replace('_',' ');
+                        cell(row,'','whitespace-nowrap text-center').append(badge);
+                        cell(row,formatPnlBRL(pnl),'whitespace-nowrap text-right font-bold '+(pnl>0?'text-neonGreen':pnl<0?'text-neonRed':'text-slate-300'));
+                        const actions=cell(row,'','whitespace-nowrap text-center');
+                        const remove=action('Excluir entrada','text-slate-400 hover:text-neonRed',async()=>{
                             if(!confirm('Excluir somente esta entrada?'))return;
                             remove.disabled=true;
                             try{
                                 if(!window.arbitbetExcluirEntrada)throw Error('Exclusão indisponível nesta sessão.');
-                                await window.arbitbetExcluirEntrada(e.id);
+                                await window.arbitbetExcluirEntrada(entrada.id);
                                 mostrarFeedback('Entrada excluída.');
                             }catch(error){alert(error.message);}finally{remove.disabled=false;}
-                        };
-                        line.append(details,remove);card.append(line);
+                        },'fa-trash-can text-xs');
+                        actions.append(action('Editar entrada','text-sky-300',()=>editarEntrada(entrada),'fa-pen'));
+                        actions.append(resultado==='PENDENTE'
+                            ?action('Finalizar','text-neonGreen',()=>abrirLiquidacao(entrada))
+                            :action('Editar liquidação','text-neonGreen',()=>abrirLiquidacao(entrada),'fa-check'));
+                        actions.append(remove);
                     }
-                    list.append(card);
                 }
             }
             function navegarSecao(id){
@@ -1281,6 +1373,12 @@
             // Filtros da Tabela
             document.getElementById('filtroCasa').addEventListener('change',()=>{paginas.avulsas=1;renderizarTabelaEntradas()});
             document.getElementById('filtroResultado').addEventListener('change',()=>{paginas.avulsas=1;renderizarTabelaEntradas()});
+            for(const id of ['filtroCasaArbitragem','filtroResultadoArbitragem']){
+                document.getElementById(id).addEventListener('change',()=>{
+                    paginas.arbitragens=1;
+                    renderizarArbitragens();
+                });
+            }
 
             // Modais Entrada
             document.getElementById('btnAbrirEntrada').addEventListener('click', () => {
@@ -1513,13 +1611,14 @@
                 registrar(rows){
                     if(!Array.isArray(rows)||rows.length<2||rows.length>5)throw Error('Selecione de duas a cinco entradas.');
                     const arbitragemId=crypto.randomUUID();
+                    const registradaEm=new Date().toISOString();
                     const reservas=new Map();
                     const entries=rows.map(row=>{
                         const {casaId,mercado,odd,stake,tipoAposta,comissao,freebet,pa,feito,against}=row;
                         if(!estado.casas.some(c=>c.id===casaId)||!mercado?.trim()||!Number.isFinite(odd)||odd<=1||!Number.isFinite(stake)||stake<=0||!['BACK','LAY'].includes(tipoAposta)||!Number.isFinite(comissao)||comissao<0||comissao>=1)throw Error('Confira casa, titular, mercado, odd e stake de cada entrada.');
                         const linkBilhete=linkBilheteSeguro(row.linkBilhete||'');
                         if(row.linkBilhete&&!linkBilhete)throw Error('Informe links HTTP ou HTTPS válidos.');
-                        const entry={id:crypto.randomUUID(),categoria:'ARBITRAGEM',arbitragemId,casaId,mercado:mercado.trim(),odd,stake,tipoAposta,comissao,freebet,pa,feito,data:dataLocal(),resultado:'PENDENTE'};
+                        const entry={id:crypto.randomUUID(),categoria:'ARBITRAGEM',arbitragemId,registradaEm,casaId,mercado:mercado.trim(),odd,stake,tipoAposta,comissao,freebet,pa,feito,data:dataLocal(),resultado:'PENDENTE'};
                         if(tipoAposta==='LAY'){if(freebet||pa||!Number.isInteger(against)||against<0||against>4)throw Error('Configuração LAY inválida.');entry.contraResultado=against;}
                         if(linkBilhete)entry.linkBilhete=linkBilhete;
                         reservas.set(casaId,(reservas.get(casaId)||0)+capitalEntrada(entry));
