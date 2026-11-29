@@ -1,8 +1,8 @@
 // Arbitbet V2 — infraestrutura isolada para testes. Não é carregada pela produção.
 // Não contém credenciais, não executa login ou gravação automaticamente.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, getDocFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getFirestore, doc, getDoc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 let auth, db;
 const pathFor = uid => doc(db, 'users', uid, 'state', 'current');
@@ -572,3 +572,6 @@ export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado
   tx.set(ref,next);return next;
  });
 }
+
+async function runTransaction(){throw Error('Gravações no Firestore bloqueadas nesta branch de homologação.');}
+async function sendPasswordResetEmail(){throw Error('Redefinição bloqueada nesta branch de homologação.');}
