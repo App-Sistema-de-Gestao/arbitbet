@@ -154,6 +154,16 @@
             #sec-resumo > * { min-width: 0; width: 100%; }
         }
     </style>
+<style id="dashboard-layout-only">
+#sec-resumo > .neon-card,#sec-grafico,#sec-calendario{background:#111b2d;border-color:#22354a;min-width:0}
+#sec-resumo > .neon-card{padding:clamp(10px,2vw,20px);overflow-wrap:anywhere}
+#sec-resumo > .neon-card > div:nth-child(2){font-size:clamp(15px,2.3vw,30px)}
+#gridCalendario > div{min-width:0;padding:4px}
+#gridCalendario > div > div:first-child{gap:1px;font-size:clamp(9px,1.2vw,12px)}
+#gridCalendario > div > div:first-child > span:nth-child(2){padding:0;white-space:nowrap;background:transparent;font-size:clamp(7px,1vw,10px)}
+#gridCalendario > div > div:last-child > span{font-size:clamp(9px,1.4vw,13px)}
+@media(max-width:480px){#gridCalendario{gap:3px}#gridCalendario > div{padding:3px;border-radius:7px}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -246,7 +256,21 @@
             </div>
 
             <!-- 1. Cards de Resumo -->
-            <section id="sec-resumo" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <section id="sec-resumo" class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div class="col-span-full neon-card rounded-2xl p-3 flex flex-wrap items-center gap-3">
+                    <label class="text-xs text-slate-400">Período <select id="painelPeriodo" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="diario">Dia</option><option value="mensal" selected>Mês</option><option value="anual">Ano</option><option value="tudo">Tudo</option></select></label>
+                    <label class="text-xs text-slate-400">Modalidade <select id="painelModalidade" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="todas">Todas</option><option value="diversas">Entradas diversas</option><option value="arbitragens">Arbitragens</option></select></label>
+                    <span class="text-xs text-slate-400">Filtros dos indicadores de resultado; saldos e calendário permanecem globais.</span>
+                </div>
+                <div class="col-span-full neon-card rounded-2xl p-4">
+                    <h2 class="text-sm font-bold text-white">Limites diários informativos</h2>
+                    <div class="flex flex-wrap gap-3 mt-2">
+                        <label class="text-xs text-slate-400">Meta (R$) <input id="painelMeta" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
+                        <label class="text-xs text-slate-400">Limite de perda (R$) <input id="painelStop" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
+                    </div>
+                    <p id="painelLimitesStatus" class="mt-2 text-xs text-slate-300" aria-live="polite"></p>
+                    <p class="text-xs text-slate-400">Apenas informativo; não bloqueia operações. Valores não são sincronizados.</p>
+                </div>
                 <div class="neon-card rounded-2xl p-4 sm:p-5">
                     <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
                         <span>PATRIMÔNIO TOTAL</span>
@@ -293,14 +317,14 @@
             </section>
 
             <!-- 2. Gráfico de Evolução + Calendário P&L -->
-            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="grid grid-cols-1 gap-4">
                 <!-- Gráfico -->
-                <section id="sec-grafico" class="xl:col-span-6 neon-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                <section id="sec-grafico" class=" neon-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <div>
                             <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-chart-area text-neonGreen"></i>
-                                Evolução do Patrimônio & Lucro Acumulado
+                                Lucro Acumulado
                             </h2>
                             <p class="text-xs text-slate-400">Curva progressiva das operações registradas</p>
                         </div>
@@ -309,7 +333,7 @@
                                 <span class="w-2.5 h-0.5 bg-neonGreen inline-block"></span> Lucro Acum.
                             </span>
                             <span class="flex items-center gap-1.5 text-amber-300">
-                                <span class="w-2.5 h-0.5 bg-amber-300 inline-block"></span> Patrimônio
+                                <span class="w-2.5 h-0.5 bg-amber-300 inline-block"></span> Patrimônio (gráfico abaixo)
                             </span>
                         </div>
                     </div>
@@ -320,12 +344,12 @@
                 </section>
 
                 <!-- 3. Calendário Mensal de P&L -->
-                <section id="sec-calendario" class="xl:col-span-6 neon-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                <section id="sec-calendario" class=" neon-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <div>
                             <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-calendar-check text-neonGreen"></i>
-                                Calendário Diário de Entradas & P&L
+                                Calendário Diário de Operações & P&L
                             </h2>
                             <p id="resumoMesCalendario" class="text-xs text-slate-400 mono">Carregando resumo mensal...</p>
                         </div>
@@ -351,6 +375,7 @@
                     </div>
                     <div id="gridCalendario" class="grid grid-cols-7 gap-1.5 flex-1"></div>
                 </section>
+                <section id="painelBanca" class="neon-card rounded-2xl p-4 sm:p-5"><h2 class="text-sm sm:text-base font-bold text-white mb-3">Evolução da Banca</h2><p class="text-xs text-slate-400 mb-3">Patrimônio incluindo movimentações e resultados</p><div class="relative w-full h-64 sm:h-72 bg-voidbg/80 rounded-xl border border-darkborder p-2"><canvas id="graficoBanca" class="w-full h-full block"></canvas></div></section>
             </div>
 
             <!-- 4. Casas de Apostas / Contas -->
@@ -623,6 +648,7 @@
             // Não alterar automaticamente registros importados ou existentes.
             // Novos lançamentos devem ocorrer somente por ação explícita do usuário.
             let periodoAtual = 'mensal';
+            let modalidadePainel = 'todas';
             let mesExibido = new Date(2026, 10, 1); // Novembro 2026
 
             function carregarEstado() {
@@ -702,7 +728,9 @@
 
                 return entradas.filter((item) => {
                     if (!item.data || item.resultado==='PENDENTE') return false;
-                    const dataResultado=item.finalizadaEm||item.data;
+                    const dataResultado=(item.categoria==='RODADAS_GRATIS'?item.data:(item.finalizadaEm||item.data)).slice(0,10);
+                    if (modalidadePainel!=='todas' && (item.categoria==='ARBITRAGEM') !== (modalidadePainel==='arbitragens')) return false;
+                    if (periodoAtual==='tudo') return true;
                     if (periodoAtual === 'diario') {
                         return dataResultado === dataIsoRef;
                     }
@@ -730,8 +758,17 @@
                 renderizarArbitragens();
             }
 
+            function atualizarLimitesPainel(){
+                const hoje=dataLocal();
+                const pnl=estado.entradas.filter(e=>e.resultado!=='PENDENTE' && (e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data||'')).slice(0,10)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0);
+                const meta=Number(document.getElementById('painelMeta').value);
+                const stop=Number(document.getElementById('painelStop').value);
+                document.getElementById('painelLimitesStatus').textContent='Resultado de hoje: '+formatPnlBRL(pnl)+(meta>0&&pnl>=meta?' • Meta atingida':'')+(stop>0&&pnl<=-stop?' • Limite de perda atingido':'');
+            }
             function renderizarCards() {
+                atualizarLimitesPainel();
                 const entradasPeriodo = filtrarEntradasPorPeriodo(estado.entradas);
+                document.getElementById("painelPeriodo").value=periodoAtual;
                 const bancaBase = estado.casas.reduce((acc, c) => acc + (Number(c.bancaInicial) || 0), 0);
                 const pnlTotalHistorico = estado.entradas.reduce((acc, e) => acc + calcularPnlEntrada(e), 0);
                 const patrimonioTotal = bancaBase + pnlTotalHistorico + estado.movimentacoes.reduce((a,m)=>a+(m.tipo==='SAQUE'?-Number(m.valor):Number(m.valor)),0);
@@ -1132,21 +1169,21 @@
 
                     if (temOp && val > 0) {
                         estiloDia = 'bg-emerald-500/12 border-neonGreen/60 text-white shadow-[0_0_12px_rgba(0,255,128,0.12)]';
-                        textoPnl = `<span class="text-[10px] sm:text-[11px] font-bold mono text-neonGreen truncate">${formatPnlBRL(val)}</span>`;
+                        textoPnl = `<span class="text-[10px] sm:text-[11px] font-bold mono text-neonGreen break-all">${(val>0?"+":"−")+Math.abs(val).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
                     } else if (temOp && val < 0) {
                         estiloDia = 'bg-rose-500/12 border-neonRed/60 text-white shadow-[0_0_12px_rgba(255,59,107,0.12)]';
-                        textoPnl = `<span class="text-[10px] sm:text-[11px] font-bold mono text-neonRed truncate">${formatPnlBRL(val)}</span>`;
+                        textoPnl = `<span class="text-[10px] sm:text-[11px] font-bold mono text-neonRed break-all">${(val>0?"+":"−")+Math.abs(val).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
                     } else if (temOp && val === 0) {
                         estiloDia = 'bg-slate-800/70 border-slate-500/50 text-white';
-                        textoPnl = `<span class="text-[10px] font-bold mono text-slate-300">R$ 0,00</span>`;
+                        textoPnl = `<span class="text-[10px] font-bold mono text-slate-300">0,00</span>`;
                     }
 
                     const cel = document.createElement('div');
                     cel.className = `h-16 sm:h-20 rounded-xl border p-1.5 sm:p-2 flex flex-col justify-between transition ${estiloDia}`;
                     cel.innerHTML = `
                         <div class="flex items-center justify-between text-[11px] mono">
-                            <span class="font-bold">${dia}</span>
-                            ${qtd > 0 ? `<span class="text-[9px] px-1 rounded bg-white/10 text-slate-200">${qtd} ${qtd===1?"Op":"Ops"}</span>` : ''}
+                            <span class="font-bold">${String(dia).padStart(2,"0")}</span>
+                            ${qtd > 0 ? `<span class="text-[9px] px-1 rounded bg-white/10 text-slate-200">${qtd===1?"Op":"Ops"} ${String(qtd).padStart(2,"0")}</span>` : ''}
                         </div>
                         <div class="flex justify-end text-right min-w-0">${textoPnl}</div>
                     `;
@@ -1155,7 +1192,11 @@
             }
 
             function renderizarGrafico() {
-                const canvas = document.getElementById('graficoEvolucao');
+                desenharGraficoPainel('graficoEvolucao',false);
+                desenharGraficoPainel('graficoBanca',true);
+            }
+            function desenharGraficoPainel(id,banca) {
+                const canvas = document.getElementById(id);
                 const parent = canvas.parentElement;
                 const dpr = window.devicePixelRatio || 1;
                 const width = parent.clientWidth - 16;
@@ -1191,7 +1232,7 @@
                 const plotW = Math.max(20, width - padLeft - padRight);
                 const plotH = Math.max(20, height - padTop - padBottom);
 
-                const todosValores = [...pontosLucro, ...pontosPatrimonio];
+                const todosValores = banca ? pontosPatrimonio : pontosLucro;
                 let minVal = Math.min(...todosValores);
                 let maxVal = Math.max(...todosValores);
                 if (minVal === maxVal) {
@@ -1219,7 +1260,7 @@
                     ctx.lineTo(padLeft + plotW, y);
                     ctx.stroke();
 
-                    ctx.fillText(`R$${Math.round(valLabel)}`, 4, y + 3);
+                    ctx.fillText(`R${Math.round(valLabel)}`, 4, y + 3);
                 }
 
                 const getX = (idx) => {
@@ -1231,6 +1272,7 @@
                     return padTop + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
                 };
 
+                if(!banca){
                 // Área sob linha de Lucro Acumulado
                 ctx.beginPath();
                 pontosLucro.forEach((val, idx) => {
@@ -1249,18 +1291,6 @@
                 ctx.fillStyle = grad;
                 ctx.fill();
 
-                // Linha Patrimônio
-                ctx.beginPath();
-                ctx.strokeStyle = '#fbbf24';
-                ctx.lineWidth = 2;
-                pontosPatrimonio.forEach((val, idx) => {
-                    const x = getX(idx);
-                    const y = getY(val);
-                    if (idx === 0) ctx.moveTo(x, y);
-                    else ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-
                 // Linha Lucro Acumulado
                 ctx.beginPath();
                 ctx.strokeStyle = '#00ff80';
@@ -1273,16 +1303,30 @@
                 });
                 ctx.stroke();
 
+                } else {
+                // Linha Patrimônio
+                ctx.beginPath();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                pontosPatrimonio.forEach((val, idx) => {
+                    const x = getX(idx);
+                    const y = getY(val);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                }
                 // Pontos e rótulos do eixo X
                 ctx.fillStyle = '#94a3b8';
                 ctx.font = '10px "JetBrains Mono", monospace';
                 const passoLabel = Math.max(1, Math.ceil(labels.length / 6));
 
-                pontosLucro.forEach((val, idx) => {
+                (banca?pontosPatrimonio:pontosLucro).forEach((val, idx) => {
                     const x = getX(idx);
                     const y = getY(val);
                     ctx.beginPath();
-                    ctx.fillStyle = val >= 0 ? '#00ff80' : '#ff3b6b';
+                    ctx.fillStyle = banca ? '#fbbf24' : val >= 0 ? '#00ff80' : '#ff3b6b';
                     ctx.arc(x, y, 3.5, 0, Math.PI * 2);
                     ctx.fill();
 
@@ -1341,6 +1385,12 @@
                     .replace(/'/g, '&#039;');
             }
 
+            for(const id of ['painelMeta','painelStop'])document.getElementById(id).addEventListener('input',atualizarLimitesPainel);
+            document.getElementById('painelModalidade').addEventListener('change',e=>{modalidadePainel=e.target.value;renderizarCards()});
+            document.getElementById('painelPeriodo').addEventListener('change',e=>{
+                const btn=document.querySelector('.periodo-btn[data-periodo="'+e.target.value+'"]');
+                if(btn)btn.click();else{periodoAtual=e.target.value;document.querySelectorAll('.periodo-btn').forEach(b=>b.classList.remove('bg-emerald-500/15','text-neonGreen','border','border-emerald-400/40'));renderizarCards()}
+            });
             // Eventos de Período
             document.querySelectorAll('.periodo-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
