@@ -258,6 +258,11 @@
 
             <!-- 1. Cards de Resumo -->
             <section id="sec-resumo" class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <div class="col-span-full neon-card rounded-2xl p-3 flex flex-wrap items-center gap-3">
+                    <label class="text-xs text-slate-400">Período <select id="painelPeriodo" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="diario">Dia</option><option value="mensal" selected>Mês</option><option value="anual">Ano</option><option value="tudo">Tudo</option></select></label>
+                    <label class="text-xs text-slate-400">Modalidade <select id="painelModalidade" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="todas">Todas</option><option value="diversas">Entradas diversas</option><option value="arbitragens">Arbitragens</option></select></label>
+                    <span class="text-xs text-slate-400">Filtros dos indicadores de resultado; saldos e calendário permanecem globais.</span>
+                </div>
                 <div class="neon-card rounded-2xl p-4 sm:p-5">
                     <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
                         <span>PATRIMÔNIO TOTAL</span>
@@ -585,6 +590,7 @@
             // Não alterar automaticamente registros importados ou existentes.
             // Novos lançamentos devem ocorrer somente por ação explícita do usuário.
             let periodoAtual = 'mensal';
+            let modalidadePainel = 'todas';
             let mesExibido = new Date(2026, 10, 1); // Novembro 2026
 
             function carregarEstado() {
@@ -664,7 +670,9 @@
 
                 return entradas.filter((item) => {
                     if (!item.data || item.resultado==='PENDENTE') return false;
-                    const dataResultado=item.finalizadaEm||item.data;
+                    const dataResultado=(item.categoria==='RODADAS_GRATIS'?item.data:(item.finalizadaEm||item.data)).slice(0,10);
+                    if (modalidadePainel!=='todas' && (item.categoria==='ARBITRAGEM') !== (modalidadePainel==='arbitragens')) return false;
+                    if (periodoAtual==='tudo') return true;
                     if (periodoAtual === 'diario') {
                         return dataResultado === dataIsoRef;
                     }
@@ -694,6 +702,7 @@
 
             function renderizarCards() {
                 const entradasPeriodo = filtrarEntradasPorPeriodo(estado.entradas);
+                document.getElementById("painelPeriodo").value=periodoAtual;
                 const bancaBase = estado.casas.reduce((acc, c) => acc + (Number(c.bancaInicial) || 0), 0);
                 const pnlTotalHistorico = estado.entradas.reduce((acc, e) => acc + calcularPnlEntrada(e), 0);
                 const patrimonioTotal = bancaBase + pnlTotalHistorico + estado.movimentacoes.reduce((a,m)=>a+(m.tipo==='SAQUE'?-Number(m.valor):Number(m.valor)),0);
@@ -1240,6 +1249,11 @@
                     .replace(/'/g, '&#039;');
             }
 
+            document.getElementById('painelModalidade').addEventListener('change',e=>{modalidadePainel=e.target.value;renderizarCards()});
+            document.getElementById('painelPeriodo').addEventListener('change',e=>{
+                const btn=document.querySelector('.periodo-btn[data-periodo="'+e.target.value+'"]');
+                if(btn)btn.click();else{periodoAtual=e.target.value;document.querySelectorAll('.periodo-btn').forEach(b=>b.classList.remove('bg-emerald-500/15','text-neonGreen','border','border-emerald-400/40'));renderizarCards()}
+            });
             // Eventos de Período
             document.querySelectorAll('.periodo-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
