@@ -49,6 +49,16 @@
 #cards.list .fee, #cards.list .boost { grid-row: 6; grid-column: span 2; }
 
 .houses-panel { background: transparent; border: 0; border-radius: 0; padding: 0; }
+
+@media (hover: hover) {
+  main > section:not(.houses-panel), #cards > article {
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  main > section:not(.houses-panel):hover, #cards > article:hover {
+    border-color: rgba(0, 255, 128, 0.72);
+    box-shadow: 0 0 24px rgba(0, 255, 128, 0.16);
+  }
+}
 </style><main><header><div><h1><span class="green">⚡ ArbitBet</span> Calculadoras PRO</h1></div></header><section><h2 class="green">ARB PRO · Simulação</h2><small>Mercados exclusivos e exaustivos. Para LAY, selecione explicitamente o resultado contra o qual a entrada foi feita.</small><div class="grid"><div><label>Número de casas</label><select id="count"><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Arredondamento</label><select id="step"><option value="0.01">R$ 0,01</option><option value="0.1">R$ 0,10</option><option value="0.5">R$ 0,50</option><option value="1" selected>R$ 1,00</option><option value="5">R$ 5,00</option></select></div><div><label>Capital de referência (R$)</label><input id="amount" inputmode="decimal" value="170,00"><button id="totalLock" class="wide active">STAKE TOTAL FIXADA</button></div></div></section><section class="houses-panel"><header><h2>Casas de apostas</h2><div class="actions"><button id="cardsBtn" class="active">▦ Cards</button><button id="listBtn">☰ Lista</button><button id="reset">Limpar</button></div></header><div id="cards" class="grid"></div></section><section><h2>Resultados</h2><div id="status" class="notice" role="status"></div><div id="metrics" class="metrics"></div><div class="scroll"><table><thead><tr><th>Resultado</th><th>Odd final</th><th>Comissão</th><th>Stake</th><th>Responsabilidade</th><th>Lucro líquido</th></tr></thead><tbody id="results"></tbody></table></div><div id="dg"></div><div class="actions"><button id="register">Registrar arbitragem</button><button id="export">Exportar CSV</button></div><small>Simulação teórica, sem execução de apostas. Comissão individual sobre ganhos; não modela compensação de comissão por mercado. Freebet sem devolução da stake. PA somente se confirmado pela casa. Não há garantia de lucro real.</small></section><section><h2>Próximos módulos</h2><small>FREE PRO · DG 2UP · DG 3 Mercados · DG Handicap 0.0 · Registro de Arbitragens — ainda não integrados.</small></section></main><script>
 const $=id=>document.getElementById(id),brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),num=s=>/^\d+(?:[,.]\d+)?$/.test(String(s).trim())?Number(String(s).replace(',','.')):NaN;
 let rows=[],totalFixed=true,last=null;const fresh=i=>({name:'',accountId:'',market:'',link:'',odd:i===0?'1,91':i===1?'2,23':'',type:'BACK',against:i===0?1:0,stake:'',fee:'4.5',commission:false,free:false,boost:false,percent:'0',base:'profit',done:false,pa:false,zero:false,fixed:false});
