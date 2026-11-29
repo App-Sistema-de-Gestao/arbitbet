@@ -68,7 +68,36 @@
     box-shadow: 0 0 24px rgba(0, 255, 128, 0.16);
   }
 }
-</style><main><header><div><h1><span class="green">⚡ ArbitBet</span> Calculadoras PRO</h1></div></header><section><h2 class="green">ARB PRO · Simulação</h2><small>Mercados exclusivos e exaustivos. Para LAY, selecione explicitamente o resultado contra o qual a entrada foi feita.</small><div class="grid"><div><label>Número de casas</label><select id="count"><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Arredondamento</label><select id="step"><option value="0.01">R$ 0,01</option><option value="0.1">R$ 0,10</option><option value="0.5">R$ 0,50</option><option value="1" selected>R$ 1,00</option><option value="5">R$ 5,00</option></select></div><div><label>Capital de referência (R$)</label><input id="amount" inputmode="decimal" value="170,00"><button id="totalLock" class="wide active">STAKE TOTAL FIXADA</button></div></div></section><section class="houses-panel"><header><h2>Casas de apostas</h2><div class="actions"><button id="cardsBtn" class="active">▦ Cards</button><button id="listBtn">☰ Lista</button><button id="reset">Limpar</button></div></header><div id="cards" class="grid"></div></section><section><h2>Resultados</h2><div id="status" class="notice" role="status"></div><div id="metrics" class="metrics"></div><div class="scroll"><table><thead><tr><th>Resultado</th><th>Odd final</th><th>Comissão</th><th>Stake</th><th>Responsabilidade</th><th>Lucro líquido</th></tr></thead><tbody id="results"></tbody></table></div><div id="dg"></div><div class="actions"><button id="register">Registrar arbitragem</button><button id="export">Exportar CSV</button></div><small>Simulação teórica, sem execução de apostas. Comissão individual sobre ganhos; não modela compensação de comissão por mercado. Freebet sem devolução da stake. PA somente se confirmado pela casa. Não há garantia de lucro real.</small></section><section><h2>Próximos módulos</h2><small>FREE PRO · DG 2UP · DG 3 Mercados · DG Handicap 0.0 · Registro de Arbitragens — ainda não integrados.</small></section></main><script>
+
+.results-panel { --results-line: #304052; padding: clamp(14px, 2.4vw, 24px); }
+.results-panel h2 { margin: 0 0 10px; text-align: center; }
+.results-panel #status { margin: 10px 0 0; padding: 7px 10px; font-size: 13px; text-align: center; }
+.results-panel #status:empty, .results-panel #metrics:empty { display: none; }
+.results-panel #metrics {
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px 18px;
+  margin: 0 0 18px; padding: 20px 0 14px; border-bottom: 1px solid var(--results-line);
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.result-metric { grid-column: span 2; }
+.result-metric.principal { grid-column: span 3; }
+.result-metric strong { font-size: 16px; line-height: 1.12; }
+.result-metric.principal strong { font-size: clamp(24px, 3.7vw, 38px); }
+.result-metric small { margin-top: 4px; text-transform: uppercase; letter-spacing: .045em; font-size: 11px; }
+.results-panel table { min-width: 525px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.results-panel thead { background: #19392e; }
+.results-panel thead th { color: #e8fff2; text-transform: uppercase; letter-spacing: .025em; }
+.results-panel td, .results-panel th { text-align: right; padding: 11px 10px; }
+.results-panel td:first-child, .results-panel th:first-child { text-align: left; }
+.results-panel tbody th { color: #edf3fa; font-weight: 650; }
+.results-panel tbody th small { margin-top: 3px; font-size: 11px; font-weight: 400; }
+.results-panel td:last-child, .result-stake-fixed { font-weight: 700; }
+.result-stake-fixed { color: var(--gold); }
+.results-panel .results-actions { justify-content: center; margin: 14px 0 8px; }
+@media (max-width: 600px) {
+  .results-panel .results-actions > button { flex: 1 1 auto; }
+  .results-panel #metrics { gap: 10px 6px; }
+}
+</style><main><header><div><h1><span class="green">⚡ ArbitBet</span> Calculadoras PRO</h1></div></header><section><h2 class="green">ARB PRO · Simulação</h2><small>Mercados exclusivos e exaustivos. Para LAY, selecione explicitamente o resultado contra o qual a entrada foi feita.</small><div class="grid"><div><label>Número de casas</label><select id="count"><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div><label>Arredondamento</label><select id="step"><option value="0.01">R$ 0,01</option><option value="0.1">R$ 0,10</option><option value="0.5">R$ 0,50</option><option value="1" selected>R$ 1,00</option><option value="5">R$ 5,00</option></select></div><div><label>Capital de referência (R$)</label><input id="amount" inputmode="decimal" value="170,00"><button id="totalLock" class="wide active">STAKE TOTAL FIXADA</button></div></div></section><section class="houses-panel"><header><h2>Casas de apostas</h2><div class="actions"><button id="cardsBtn" class="active">▦ Cards</button><button id="listBtn">☰ Lista</button><button id="reset">Limpar</button></div></header><div id="cards" class="grid"></div></section><section class="results-panel" aria-labelledby="results-title"><h2 id="results-title">Resultados</h2><div id="status" class="notice" role="status"></div><div id="metrics" class="metrics"></div><div class="scroll"><table><thead><tr><th scope="col">Casa</th><th scope="col">Odd final</th><th scope="col">Comissão</th><th scope="col">Stake</th><th scope="col">Responsabilidade</th><th scope="col">Lucro líquido</th></tr></thead><tbody id="results"></tbody></table></div><div id="dg"></div><div class="actions results-actions"><button id="register" class="primary">Registrar arbitragem</button><button id="export">Exportar CSV</button></div><small>Simulação teórica, sem execução de apostas. Comissão individual sobre ganhos; não modela compensação de comissão por mercado. Freebet sem devolução da stake. PA somente se confirmado pela casa. Não há garantia de lucro real.</small></section><section><h2>Próximos módulos</h2><small>FREE PRO · DG 2UP · DG 3 Mercados · DG Handicap 0.0 · Registro de Arbitragens — ainda não integrados.</small></section></main><script>
 const $=id=>document.getElementById(id),brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),fmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),num=s=>/^\d+(?:[,.]\d+)?$/.test(String(s).trim())?Number(String(s).replace(',','.')):NaN;
 let rows=[],totalFixed=true,last=null;const fresh=i=>({name:'',accountId:'',market:'',link:'',odd:i===0?'1,91':i===1?'2,23':'',type:'BACK',against:i===0?1:0,stake:'',fee:'4.5',commission:false,free:false,boost:false,percent:'0',base:'profit',done:false,pa:false,zero:false,fixed:false});
 function appBridge(){
@@ -146,6 +175,59 @@ function bindAccounts(card,row){
 function build(){ $('cards').replaceChildren();rows.forEach((r,i)=>{let a=document.createElement('article');a.innerHTML=`<h2>Casa ${i+1} <span class="tag gold"></span></h2><div class="identity-fields"><div class="account-field"><label for="account-${i}">Casa / titular</label><div class="account-controls"><input id="account-${i}" data-k="name" placeholder="Buscar casa ou titular" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="account-options-${i}"><div class="account-options" id="account-options-${i}" role="listbox" aria-label="Contas cadastradas" hidden></div></div></div><div class="market-field"><label>Mercado / tipo</label><input data-k="market" placeholder="Resultado coberto"></div><div class="ticket-field"><label>Link do bilhete (opcional)</label><input data-k="link" type="url" placeholder="https://..."></div></div><div class="price-fields"><div class="pair odds-field"><div><label>Odd</label><input data-k="odd" inputmode="decimal"></div><div><label>Odd final</label><input class="effective" readonly></div></div><div class="type-field"><label>Tipo</label><select data-k="type"><option>BACK</option><option>LAY</option></select></div><div class="against"><label>LAY contra resultado</label><select data-k="against">${rows.map((_,j)=>`<option value="${j}">Resultado ${j+1}</option>`).join('')}</select></div></div><div class="stake-fields"><div class="stake-field"><label>Stake (R$)</label><div class="pair"><input data-k="stake" inputmode="decimal"><button class="copy">Copiar</button></div></div><small class="liability"></small><button class="fix wide"></button></div><div class="checks">${[['zero','Zerar'],['commission','Comissão'],['free','Freebet'],['boost','Aumento %'],['done','Feito'],['pa','PA']].map(([k,t])=>`<label><input type="checkbox" data-k="${k}">${t}</label>`).join('')}</div><div class="fee"><label>Comissão (%)</label><select data-k="fee">${[0,2.25,2.5,2.8,4.5,5,6.5].map(v=>`<option value="${v}">${v}%</option>`).join('')}</select></div><div class="boost"><label>Aumento (%)</label><input data-k="percent" inputmode="decimal"><select data-k="base"><option value="profit">Sobre o lucro</option><option value="return">Sobre o retorno</option></select></div>`;a.querySelectorAll('[data-k]').forEach(el=>{let k=el.dataset.k;if(el.type==='checkbox')el.checked=r[k];else el.value=r[k];el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{r[k]=el.type==='checkbox'?el.checked:el.value;if(k==='stake'){r.fixed=true;totalFixed=false}if(k==='done'&&r.done){r.fixed=true}if(k==='fixed')totalFixed=false;calc()})});bindAccounts(a,r);a.querySelector('.fix').onclick=()=>{if(r.done)return;r.fixed=!r.fixed;if(r.fixed)totalFixed=false;calc()};a.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(r.stake)}catch{let x=a.querySelector('[data-k=stake]');x.select();document.execCommand('copy')}};$('cards').append(a)});calc()}
 function coefficients(r){let o=num(r.odd),c=r.commission?num(r.fee)/100:0,b=r.boost?num(r.percent)/100:0;if(!(o>1&&o<=1e6&&c>=0&&c<1&&b>=0&&b<=10))throw Error('Preencha odds e percentuais válidos.');if(r.type==='LAY'&&(r.free||r.boost||r.pa))throw Error('LAY não combina com freebet, aumento ou PA neste modelo.');let final=r.base==='return'&&!r.free?o*(1+b):1+(o-1)*(1+b);return {final,c,cost:r.type==='LAY'?o-1:r.free?0:1,win:r.type==='LAY'?1-c:(final-1)*(1-c)+(r.free?0:1),against:Number(r.against)}}
 function solve(A,b){let n=b.length,m=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[k][i]))k=j;[m[i],m[k]]=[m[k],m[i]];if(Math.abs(m[i][i])<1e-9)throw Error('Combinação sem solução única. Confira os mercados.');let v=m[i][i];for(let j=i;j<=n;j++)m[i][j]/=v;for(let k=0;k<n;k++)if(k!==i){let v=m[k][i];for(let j=i;j<=n;j++)m[k][j]-=v*m[i][j]}}return m.map(r=>r[n])}
+function renderResultRow(row,index,coefficient,stake,profit){
+  const tr=document.createElement('tr');
+  const heading=document.createElement('th');
+  heading.scope='row';
+  heading.textContent=row.accountId&&row.name?row.name:'Casa '+(index+1);
+  if(row.market){
+    const market=document.createElement('small');
+    market.textContent=row.market;
+    heading.append(market);
+  }
+  tr.append(heading);
+  const fields=[
+    [coefficient.final.toFixed(3),''],
+    [coefficient.c?fmt(coefficient.c*100)+'%':'—',''],
+    [brl(stake),row.fixed||row.done?'result-stake-fixed':''],
+    [row.type==='LAY'?brl(stake*coefficient.cost):'—',''],
+    [brl(profit),profit>0?'green':profit<0?'red':'muted']
+  ];
+  for(const [value,className] of fields){
+    const cell=document.createElement('td');
+    cell.textContent=value;
+    cell.className=className;
+    tr.append(cell);
+  }
+  $('results').append(tr);
+}
+
+function renderMetrics(total,avg,freebetStake){
+  const percentage=(value,denominator,signed=false)=>{
+    if(!denominator)return '—';
+    const result=value/denominator*100;
+    const rounded=Number(result.toFixed(2));
+    return (signed&&rounded>0?'+':'')+fmt(rounded)+'%';
+  };
+  const tone=value=>value>0?'green':value<0?'red':'muted';
+  const metrics=[
+    ['Total investido',brl(total),'principal',''],
+    ['ROI médio',percentage(avg,total,true),'principal',total?tone(avg):'muted']
+  ];
+  if(freebetStake)metrics.push(['ROI freebet',percentage(avg,freebetStake),'secondary',tone(avg)]);
+  for(const [label,value,size,color] of metrics){
+    const metric=document.createElement('div');
+    metric.className='result-metric '+size;
+    const amount=document.createElement('strong');
+    amount.className=color;
+    amount.textContent=value;
+    const caption=document.createElement('small');
+    caption.textContent=label;
+    metric.append(amount,caption);
+    $('metrics').append(metric);
+  }
+}
+
 function calc(){last=null;$('metrics').replaceChildren();$('results').replaceChildren();$('dg').replaceChildren();$('totalLock').classList.toggle('active',totalFixed);$('totalLock').textContent=totalFixed?'STAKE TOTAL FIXADA':'FIXAR STAKE TOTAL';let cards=[...$('cards').children];rows.forEach((r,i)=>{let a=cards[i];a.classList.toggle('locked',r.fixed);a.classList.toggle('done',r.done);a.querySelector('.tag').textContent=r.done?'✓ Feito':r.fixed?'🔒':'';a.querySelector('.fee').hidden=!r.commission;a.querySelector('.boost').hidden=!r.boost;a.querySelector('.against').hidden=r.type!=='LAY';a.querySelector('.fix').textContent=r.fixed?'STAKE FIXADA':'FIXAR STAKE';a.querySelector('.fix').classList.toggle('active',r.fixed);a.querySelector('.fix').disabled=r.done;a.querySelectorAll('[data-k]').forEach(el=>{el.disabled=r.done&&!['done','pa','name','market'].includes(el.dataset.k)});a.querySelector('.effective').value='';a.querySelector('.liability').textContent=''});try{let n=rows.length,C=rows.map(coefficients),step=Number($('step').value),budget=num($('amount').value);let P=Array.from({length:n},(_,j)=>rows.map((r,i)=>r.type==='LAY'?(j===C[i].against?-C[i].cost:C[i].win):(i===j?C[i].win-C[i].cost:-C[i].cost)));let fixed=rows.map(r=>r.zero?0:r.fixed||r.done?num(r.stake):null);if(fixed.some(x=>x!==null&&!(x>=0)))throw Error('Informe a stake fixada.');let free=fixed.map((x,i)=>x===null?i:-1).filter(i=>i>=0),stakes=fixed.slice();if(free.length){let A=[],B=[];let diff=(j,k)=>P[j].map((v,i)=>v-P[k][i]);let add=(v,target)=>{A.push(free.map(i=>v[i]));B.push(target-v.reduce((s,x,i)=>s+(fixed[i]===null?0:x*fixed[i]),0))};if(totalFixed||fixed.every(x=>x===null||x===0)){if(!(budget>0))throw Error('Informe o capital de referência.');add(C.map(c=>c.cost),budget)}let base=0;for(let j=1;j<n&&A.length<free.length;j++)add(diff(j,base),0);if(A.length!==free.length)throw Error('Fixe um valor de referência.');const x=solve(A,B);
 if(x.some(value=>!Number.isFinite(value)||value<-1e-8||value>1e9))throw Error('Valores incompat?veis com os travamentos.');
 const options=x.map(value=>{
@@ -167,7 +249,7 @@ for(const choices of options.reduce((all,items)=>all.flatMap(values=>items.map(i
 if(!best)throw Error('Capital insuficiente depois do arredondamento.');
 stakes=best;
 }if(totalFixed&&(!(budget>0)||stakes.reduce((sum,value,i)=>sum+value*C[i].cost,0)>budget+1e-7))throw Error('O capital fixado e inferior as entradas travadas.');
-if(stakes.some(v=>!Number.isFinite(v)||v<0||v>1e9))throw Error('Valores incompatíveis com os travamentos.');let total=stakes.reduce((s,v,i)=>s+v*C[i].cost,0),profits=P.map(p=>p.reduce((s,v,i)=>s+v*stakes[i],0)),min=Math.min(...profits),avg=profits.reduce((a,b)=>a+b,0)/n;let status=$('status');status.className='notice '+(min>0?'green':min<0?'red':'muted');status.textContent=(min>0?'Margem teórica positiva':min<0?'Há cenário de prejuízo':'Margem mínima zero')+(totalFixed&&Math.abs(total-budget)>.005?' · capital efetivo difere da referência após arredondamento':'');rows.forEach((r,i)=>{let a=cards[i];if(!r.fixed&&!r.done){r.stake=stakes[i].toFixed(2).replace('.',',');a.querySelector('[data-k=stake]').value=r.stake}a.querySelector('.effective').value=C[i].final.toFixed(3);a.querySelector('.liability').textContent=r.type==='LAY'?'Responsabilidade: '+brl(stakes[i]*C[i].cost):r.free?'Freebet · sem stake em dinheiro':'';let tr=document.createElement('tr');[r.market||r.name||'Resultado '+(i+1),C[i].final.toFixed(3),fmt(C[i].c*100)+'%',brl(stakes[i]),r.type==='LAY'?brl(stakes[i]*C[i].cost):'—',brl(profits[i])].forEach((v,j)=>{let td=document.createElement('td');td.textContent=v;if(j===5)td.className=profits[i]>=0?'green':'red';tr.append(td)});$('results').append(tr)});let fb=stakes.reduce((s,v,i)=>s+(rows[i].free?v:0),0);for(let [l,v] of [['Total investido',brl(total)],['Lucro mínimo',brl(min)],['ROI mínimo',total?fmt(min/total*100)+'%':'—'],['ROI médio',total?fmt(avg/total*100)+'%':'—'],...(fb?[['ROI freebet',fmt(avg/fb*100)+'%']]:[])]){let d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('strong');a.textContent=l;b.textContent=v;d.append(a,b);$('metrics').append(d)}if(rows.every(r=>r.type==='BACK'))rows.forEach((r,i)=>{if(r.pa){let d=document.createElement('div');d.className='notice green';let vals=profits.filter((_,j)=>j!==i).map(v=>v+stakes[i]*C[i].win);d.textContent='PA Casa '+(i+1)+' · duplo green hipotético: '+brl(Math.min(...vals))+' a '+brl(Math.max(...vals));$('dg').append(d)}});last={stakes,profits,total,C}}catch(e){$('status').className='notice red';$('status').textContent=e.message}}
+if(stakes.some(v=>!Number.isFinite(v)||v<0||v>1e9))throw Error('Valores incompatíveis com os travamentos.');let total=stakes.reduce((s,v,i)=>s+v*C[i].cost,0),profits=P.map(p=>p.reduce((s,v,i)=>s+v*stakes[i],0)),min=Math.min(...profits),avg=profits.reduce((a,b)=>a+b,0)/n;let status=$('status');status.className='notice '+(min>0?'green':min<0?'red':'muted');status.textContent=(min>0?'Margem teórica positiva':min<0?'Há cenário de prejuízo':'Margem mínima zero')+(totalFixed&&Math.abs(total-budget)>.005?' · capital efetivo difere da referência após arredondamento':'');rows.forEach((r,i)=>{let a=cards[i];if(!r.fixed&&!r.done){r.stake=stakes[i].toFixed(2).replace('.',',');a.querySelector('[data-k=stake]').value=r.stake}a.querySelector('.effective').value=C[i].final.toFixed(3);a.querySelector('.liability').textContent=r.type==='LAY'?'Responsabilidade: '+brl(stakes[i]*C[i].cost):r.free?'Freebet · sem stake em dinheiro':'';renderResultRow(r,i,C[i],stakes[i],profits[i]);});let fb=stakes.reduce((s,v,i)=>s+(rows[i].free?v:0),0);renderMetrics(total,avg,fb);if(rows.every(r=>r.type==='BACK'))rows.forEach((r,i)=>{if(r.pa){let d=document.createElement('div');d.className='notice green';let vals=profits.filter((_,j)=>j!==i).map(v=>v+stakes[i]*C[i].win);d.textContent='PA Casa '+(i+1)+' · duplo green hipotético: '+brl(Math.min(...vals))+' a '+brl(Math.max(...vals));$('dg').append(d)}});last={stakes,profits,total,C}}catch(e){$('status').className='notice red';$('status').textContent=e.message}}
 $('count').onchange=()=>{let n=Number($('count').value);if(n<rows.length&&rows.slice(n).some(r=>r.done||r.fixed)){ $('count').value=rows.length;return alert('Destrave as entradas antes de remover casas.')}rows=Array.from({length:n},(_,i)=>rows[i]||fresh(i));build()};$('step').onchange=calc;$('amount').oninput=()=>{totalFixed=true;calc()};$('totalLock').onclick=()=>{totalFixed=!totalFixed;if(totalFixed)rows.forEach(r=>{if(!r.done)r.fixed=false});calc()};$('cardsBtn').onclick=()=>{$('cards').className='grid';$('cardsBtn').classList.add('active');$('listBtn').classList.remove('active')};$('listBtn').onclick=()=>{$('cards').className='list';$('listBtn').classList.add('active');$('cardsBtn').classList.remove('active')};$('reset').onclick=()=>{if(!confirm('Limpar a simulação?'))return;rows=[fresh(0),fresh(1)];$('count').value=2;$('amount').value='170,00';totalFixed=true;build()};$('register').onclick=()=>{
  try{
   if(!last)throw Error('Calcule uma simulacao valida antes de registrar.');
