@@ -263,6 +263,15 @@
                     <label class="text-xs text-slate-400">Modalidade <select id="painelModalidade" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="todas">Todas</option><option value="diversas">Entradas diversas</option><option value="arbitragens">Arbitragens</option></select></label>
                     <span class="text-xs text-slate-400">Filtros dos indicadores de resultado; saldos e calendário permanecem globais.</span>
                 </div>
+                <div class="col-span-full neon-card rounded-2xl p-4">
+                    <h2 class="text-sm font-bold text-white">Limites diários informativos</h2>
+                    <div class="flex flex-wrap gap-3 mt-2">
+                        <label class="text-xs text-slate-400">Meta (R$) <input id="painelMeta" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
+                        <label class="text-xs text-slate-400">Limite de perda (R$) <input id="painelStop" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
+                    </div>
+                    <p id="painelLimitesStatus" class="mt-2 text-xs text-slate-300" aria-live="polite"></p>
+                    <p class="text-xs text-slate-400">Apenas informativo; não bloqueia operações. Valores não são sincronizados.</p>
+                </div>
                 <div class="neon-card rounded-2xl p-4 sm:p-5">
                     <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
                         <span>PATRIMÔNIO TOTAL</span>
@@ -700,7 +709,15 @@
                 renderizarArbitragens();
             }
 
+            function atualizarLimitesPainel(){
+                const hoje=dataLocal();
+                const pnl=estado.entradas.filter(e=>e.resultado!=='PENDENTE' && (e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data||'')).slice(0,10)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0);
+                const meta=Number(document.getElementById('painelMeta').value);
+                const stop=Number(document.getElementById('painelStop').value);
+                document.getElementById('painelLimitesStatus').textContent='Resultado de hoje: '+formatPnlBRL(pnl)+(meta>0&&pnl>=meta?' • Meta atingida':'')+(stop>0&&pnl<=-stop?' • Limite de perda atingido':'');
+            }
             function renderizarCards() {
+                atualizarLimitesPainel();
                 const entradasPeriodo = filtrarEntradasPorPeriodo(estado.entradas);
                 document.getElementById("painelPeriodo").value=periodoAtual;
                 const bancaBase = estado.casas.reduce((acc, c) => acc + (Number(c.bancaInicial) || 0), 0);
@@ -1249,6 +1266,7 @@
                     .replace(/'/g, '&#039;');
             }
 
+            for(const id of ['painelMeta','painelStop'])document.getElementById(id).addEventListener('input',atualizarLimitesPainel);
             document.getElementById('painelModalidade').addEventListener('change',e=>{modalidadePainel=e.target.value;renderizarCards()});
             document.getElementById('painelPeriodo').addEventListener('change',e=>{
                 const btn=document.querySelector('.periodo-btn[data-periodo="'+e.target.value+'"]');
