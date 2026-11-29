@@ -186,7 +186,17 @@
 #sec-arbitragens thead th{text-align:center}
 #sec-arbitragens .arb-status{display:inline-flex;align-items:center;justify-content:center;width:80px;height:26px;font-size:10px;white-space:nowrap;letter-spacing:0;padding:0 3px;box-sizing:border-box}
 </style>
-</head>
+<style id="painel-filtros-meta-only">
+#painelFiltros{position:sticky;top:var(--painel-header,80px);z-index:30;background:#111b2d;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#painelFiltros .painel-grupo{display:flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8}
+#painelFiltros .painel-grupo>div{display:flex;gap:4px}
+#painelFiltros button{border:1px solid #263042;border-radius:7px;padding:6px 9px;color:#cbd5e1;background:#0b0e14;font-size:11px}
+#painelFiltros button[aria-pressed=true]{border-color:#00ff80;color:#00ff80;background:#003c2a;box-shadow:0 0 8px #00ff8033}
+#painelLimites .painel-limites-grid{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:12px;align-items:center;margin-top:10px}
+#painelTrilho{height:10px;background:#080e17;border-radius:8px;position:relative;overflow:hidden}
+#painelProgresso,#painelZero{position:absolute;height:100%;top:0}#painelZero{width:1px;background:#94a3b8}
+@media(max-width:639px){#painelFiltros .painel-grupo{width:100%;justify-content:space-between}#painelFiltros button{padding:5px 7px}#painelLimites .painel-limites-grid{grid-template-columns:1fr 1fr}#painelLimites .painel-limites-grid>div{grid-column:1/-1}}
+</style></head>
 <body class="min-h-screen flex flex-col">
 
     <!-- Barra Superior -->
@@ -279,20 +289,15 @@
 
             <!-- 1. Cards de Resumo -->
             <section id="sec-resumo" class="grid grid-cols-2 xl:grid-cols-4 gap-3">
-                <div class="col-span-full neon-card rounded-2xl p-3 flex flex-wrap items-center gap-3">
-                    <label class="text-xs text-slate-400">Período <select id="painelPeriodo" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="diario">Dia</option><option value="mensal" selected>Mês</option><option value="anual">Ano</option><option value="tudo">Tudo</option></select></label>
-                    <label class="text-xs text-slate-400">Modalidade <select id="painelModalidade" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white"><option value="todas">Todas</option><option value="diversas">Entradas diversas</option><option value="arbitragens">Arbitragens</option></select></label>
-                    <span class="text-xs text-slate-400">Filtros dos indicadores de resultado; saldos e calendário permanecem globais.</span>
-                </div>
-                <div class="col-span-full neon-card rounded-2xl p-4">
-                    <h2 class="text-sm font-bold text-white">Limites diários informativos</h2>
-                    <div class="flex flex-wrap gap-3 mt-2">
-                        <label class="text-xs text-slate-400">Meta (R$) <input id="painelMeta" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
-                        <label class="text-xs text-slate-400">Limite de perda (R$) <input id="painelStop" type="number" min="0" step="0.01" placeholder="Opcional" class="w-28 bg-voidbg border border-darkborder rounded-lg p-2 text-white"></label>
-                    </div>
-                    <p id="painelLimitesStatus" class="mt-2 text-xs text-slate-300" aria-live="polite"></p>
-                    <p class="text-xs text-slate-400">Apenas informativo; não bloqueia operações. Valores não são sincronizados.</p>
-                </div>
+                <div id="painelFiltros" class="col-span-full neon-card rounded-2xl p-3">
+<div class="painel-grupo"><span>Período</span><div role="group" aria-label="Período"><button type="button" data-painel-periodo="diario">Dia</button><button type="button" data-painel-periodo="mensal">Mês</button><button type="button" data-painel-periodo="anual">Ano</button><button type="button" data-painel-periodo="tudo">Tudo</button></div></div>
+<div class="painel-grupo"><span>Modalidade</span><div role="group" aria-label="Modalidade"><button type="button" data-painel-modalidade="todas">Todas</button><button type="button" data-painel-modalidade="diversas">Entradas diversas</button><button type="button" data-painel-modalidade="arbitragens">Arbitragens</button></div></div>
+<p class="text-xs text-slate-400">Saldos patrimoniais globais; calendário por modalidade e mês exibido.</p></div>
+<div id="painelLimites" class="col-span-full neon-card rounded-2xl p-4">
+<div class="flex flex-wrap justify-between gap-2"><h2 class="text-sm font-bold text-white">Meta e stop de hoje</h2><p id="painelLimitesStatus" class="text-xs font-bold" aria-live="polite"></p></div>
+<div class="painel-limites-grid"><div><div id="painelTrilho"><div id="painelProgresso"></div><div id="painelZero"></div></div><div class="flex justify-between text-xs text-slate-400 mt-1"><span id="painelStopLabel"></span><span id="painelMetaLabel"></span></div><p id="painelProgressoTexto" class="text-xs mt-2 text-slate-300"></p></div>
+<label class="text-xs text-slate-400">Meta do dia (R$)<input id="painelMeta" type="number" min="0" step="0.01" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white w-full"></label>
+<label class="text-xs text-slate-400">Stop do dia (R$)<input id="painelStop" type="number" min="0" step="0.01" class="bg-voidbg border border-darkborder rounded-lg p-2 text-white w-full"></label></div><p class="text-xs text-slate-400 mt-2">Informativo · modalidade selecionada · salvo neste dispositivo.</p></div>
                 <div class="neon-card rounded-2xl p-4 sm:p-5">
                     <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
                         <span>PATRIMÔNIO TOTAL</span>
@@ -664,6 +669,14 @@
             // Novos lançamentos devem ocorrer somente por ação explícita do usuário.
             let periodoAtual = 'mensal';
             let modalidadePainel = 'todas';
+            const painelPrefsKey='arbitbet_dashboard_preferences_v1';
+            let painelPrefs={};
+            try{painelPrefs=JSON.parse(localStorage.getItem(painelPrefsKey)||'{}')||{};}catch{}
+            if(['diario','mensal','anual','tudo'].includes(painelPrefs.periodo))periodoAtual=painelPrefs.periodo;
+            if(['todas','diversas','arbitragens'].includes(painelPrefs.modalidade))modalidadePainel=painelPrefs.modalidade;
+            function salvarPrefsPainel(){try{localStorage.setItem(painelPrefsKey,JSON.stringify({periodo:periodoAtual,modalidade:modalidadePainel,meta:document.getElementById('painelMeta').value,stop:document.getElementById('painelStop').value}));}catch{}}
+            function modalidadeValidaPainel(e){return modalidadePainel==='todas'||(e.categoria==='ARBITRAGEM')===(modalidadePainel==='arbitragens');}
+            function progressoLimitesPainel(pnl,meta,stop){const total=meta+stop,zero=total?100*stop/total:50,pos=total?Math.max(0,Math.min(100,100*(pnl+stop)/total)):zero;return {zero,pos,estado:meta>0&&pnl>=meta?'Meta batida':stop>0&&pnl<=-stop?'Stop atingido':'Em andamento'};}
             let mesExibido = new Date(2026, 10, 1); // Novembro 2026
 
             function carregarEstado() {
@@ -744,7 +757,7 @@
                 return entradas.filter((item) => {
                     if (!item.data || item.resultado==='PENDENTE') return false;
                     const dataResultado=(item.categoria==='RODADAS_GRATIS'?item.data:(item.finalizadaEm||item.data)).slice(0,10);
-                    if (modalidadePainel!=='todas' && (item.categoria==='ARBITRAGEM') !== (modalidadePainel==='arbitragens')) return false;
+                    if (!modalidadeValidaPainel(item)) return false;
                     if (periodoAtual==='tudo') return true;
                     if (periodoAtual === 'diario') {
                         return dataResultado === dataIsoRef;
@@ -774,16 +787,18 @@
             }
 
             function atualizarLimitesPainel(){
-                const hoje=dataLocal();
-                const pnl=estado.entradas.filter(e=>e.resultado!=='PENDENTE' && (e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data||'')).slice(0,10)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0);
-                const meta=Number(document.getElementById('painelMeta').value);
-                const stop=Number(document.getElementById('painelStop').value);
-                document.getElementById('painelLimitesStatus').textContent='Resultado de hoje: '+formatPnlBRL(pnl)+(meta>0&&pnl>=meta?' • Meta atingida':'')+(stop>0&&pnl<=-stop?' • Limite de perda atingido':'');
-            }
+const hoje=dataLocal(),pnl=Math.round(estado.entradas.filter(e=>modalidadeValidaPainel(e)&&e.resultado!=='PENDENTE'&&(e.categoria==='RODADAS_GRATIS'?e.data||'':e.finalizadaEm||e.data||'').slice(0,10)===hoje).reduce((a,e)=>a+calcularPnlEntrada(e),0)*100)/100;
+const el=id=>document.getElementById(id),meta=Math.max(0,Number(el('painelMeta').value)||0),stop=Math.max(0,Number(el('painelStop').value)||0),p=progressoLimitesPainel(pnl,meta,stop);
+el('painelLimitesStatus').textContent=formatPnlBRL(pnl)+' · '+p.estado;el('painelLimitesStatus').style.color=pnl<0?'#ff3b6b':'#00ff80';
+el('painelZero').style.left=p.zero+'%';Object.assign(el('painelProgresso').style,{left:Math.min(p.zero,p.pos)+'%',width:Math.abs(p.pos-p.zero)+'%',background:pnl<0?'#ff3b6b':'#00ff80'});
+el('painelStopLabel').textContent='Stop −'+formatBRL(stop);el('painelMetaLabel').textContent='Meta '+formatBRL(meta);
+el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!':p.estado==='Stop atingido'?'Limite atingido':pnl<0&&stop>0?'Limite consumido: '+(Math.abs(pnl)/stop*100).toFixed(1)+'%':meta>0?'Faltam '+formatBRL(Math.max(0,meta-pnl)):'Configure a meta e o stop.';
+}
             function renderizarCards() {
                 atualizarLimitesPainel();
                 const entradasPeriodo = filtrarEntradasPorPeriodo(estado.entradas);
-                document.getElementById("painelPeriodo").value=periodoAtual;
+                document.querySelectorAll('[data-painel-periodo],[data-painel-modalidade]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.painelPeriodo===periodoAtual||b.dataset.painelModalidade===modalidadePainel)));
+                document.getElementById('totalReservado').textContent=formatBRL(estado.entradas.filter(e=>modalidadeValidaPainel(e)&&e.resultado==='PENDENTE').reduce((a,e)=>a+capitalEntrada(e),0));
                 const bancaBase = estado.casas.reduce((acc, c) => acc + (Number(c.bancaInicial) || 0), 0);
                 const pnlTotalHistorico = estado.entradas.reduce((acc, e) => acc + calcularPnlEntrada(e), 0);
                 const patrimonioTotal = bancaBase + pnlTotalHistorico + estado.movimentacoes.reduce((a,m)=>a+(m.tipo==='SAQUE'?-Number(m.valor):Number(m.valor)),0);
@@ -1160,7 +1175,7 @@
                 let opsMes = 0;
 
                 estado.entradas.forEach((e) => {
-                    if (!e.data) return;
+                    if (!e.data || !modalidadeValidaPainel(e)) return;
                     const [y, m, d] = (e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data)).slice(0,10).split('-').map(Number);
                     if (y === ano && (m - 1) === mes) {
                         const pnl = calcularPnlEntrada(e);
@@ -1239,16 +1254,16 @@
                 ctx.clearRect(0, 0, width, height);
 
                 const eventos = [
-                    ...estado.entradas.filter(e=>e.resultado!=='PENDENTE').map(e=>({data:e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data),pnl:calcularPnlEntrada(e),fluxo:0})),
+                    ...estado.entradas.filter(e=>e.resultado!=='PENDENTE').map(e=>({data:e.categoria==='RODADAS_GRATIS'?e.data:(e.finalizadaEm||e.data),pnl:calcularPnlEntrada(e),pnlFiltrado:modalidadeValidaPainel(e)?calcularPnlEntrada(e):0,fluxo:0})),
                     ...estado.movimentacoes.map(m=>({data:m.data,pnl:0,fluxo:(m.tipo==='SAQUE'?-1:1)*Number(m.valor)}))
                 ].sort((a,b)=>a.data.localeCompare(b.data));
                 const bancaBase = estado.casas.reduce((acc,c)=>acc+(Number(c.bancaInicial)||0),0);
                 const pontosLucro=[0],pontosPatrimonio=[bancaBase],labels=['Início'];
-                let acumLucro=0,acumFluxo=bancaBase;
+                let acumLucro=0,acumGlobal=0,acumFluxo=bancaBase;
                 eventos.forEach((e,idx)=>{
-                    acumLucro+=e.pnl;acumFluxo+=e.fluxo;
+                    acumLucro+=e.pnlFiltrado||0;acumGlobal+=e.pnl;acumFluxo+=e.fluxo;
                     pontosLucro.push(acumLucro);
-                    pontosPatrimonio.push(acumFluxo+acumLucro);
+                    pontosPatrimonio.push(acumFluxo+acumGlobal);
                     labels.push(e.data?e.data.slice(8,10)+'/'+e.data.slice(5,7):'#'+(idx+1));
                 });
 
@@ -1324,16 +1339,15 @@
                     .replace(/'/g, '&#039;');
             }
 
-            for(const id of ['painelMeta','painelStop'])document.getElementById(id).addEventListener('input',atualizarLimitesPainel);
-            document.getElementById('painelModalidade').addEventListener('change',e=>{modalidadePainel=e.target.value;renderizarCards()});
-            document.getElementById('painelPeriodo').addEventListener('change',e=>{
-                const btn=document.querySelector('.periodo-btn[data-periodo="'+e.target.value+'"]');
-                if(btn)btn.click();else{periodoAtual=e.target.value;document.querySelectorAll('.periodo-btn').forEach(b=>b.classList.remove('bg-emerald-500/15','text-neonGreen','border','border-emerald-400/40'));renderizarCards()}
-            });
+            document.getElementById('painelMeta').value=painelPrefs.meta??'';document.getElementById('painelStop').value=painelPrefs.stop??'';
+            for(const id of ['painelMeta','painelStop'])document.getElementById(id).addEventListener('input',()=>{salvarPrefsPainel();atualizarLimitesPainel();});
+            document.querySelectorAll('[data-painel-modalidade]').forEach(b=>b.addEventListener('click',()=>{modalidadePainel=b.dataset.painelModalidade;salvarPrefsPainel();renderizarCards();renderizarCalendario();renderizarGrafico();}));
+            document.querySelectorAll('[data-painel-periodo]').forEach(b=>b.addEventListener('click',()=>{periodoAtual=b.dataset.painelPeriodo;salvarPrefsPainel();renderizarCards();}));
+            const headerPainel=document.querySelector('header');if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>document.documentElement.style.setProperty('--painel-header',headerPainel.offsetHeight+'px')).observe(headerPainel);
             // Eventos de Período
             document.querySelectorAll('.periodo-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
-                    periodoAtual = btn.getAttribute('data-periodo');
+                    periodoAtual = btn.getAttribute('data-periodo');salvarPrefsPainel();
                     document.querySelectorAll('.periodo-btn').forEach((b) => {
                         const ativo = b.getAttribute('data-periodo') === periodoAtual;
                         b.className = ativo
@@ -1501,7 +1515,7 @@
             }
             for(const id of ['finCasa','finTitular','finInicio','finFim','finTipo'])document.getElementById(id).addEventListener('change',renderizarHistoricoFinanceiro);
             document.getElementById('finLimpar').onclick=()=>{for(const id of ['finCasa','finTitular','finInicio','finFim','finTipo'])document.getElementById(id).value='';renderizarHistoricoFinanceiro();};
-            function renderizarMovimentacoes(){const dep=estado.movimentacoes.filter(m=>m.tipo==='DEPOSITO').reduce((a,m)=>a+m.valor,0),saq=estado.movimentacoes.filter(m=>m.tipo==='SAQUE').reduce((a,m)=>a+m.valor,0),res=estado.entradas.filter(e=>e.resultado==='PENDENTE').reduce((a,e)=>a+capitalEntrada(e),0);document.getElementById('totalDepositos').textContent=formatBRL(dep);document.getElementById('totalSaques').textContent=formatBRL(saq);document.getElementById('totalReservado').textContent=formatBRL(res);document.getElementById('totalDisponivel').textContent=formatBRL(estado.casas.reduce((a,c)=>a+disponivelCasa(c.id),0));renderizarHistoricoFinanceiro();const select=document.getElementById('movCasa');const prev=select.value;select.replaceChildren();estado.casas.forEach(c=>{const opt=document.createElement('option');opt.value=c.id;opt.textContent=`${c.nome} — ${c.conta}`;select.append(opt)});select.value=prev||select.options[0]?.value||'';}
+            function renderizarMovimentacoes(){const dep=estado.movimentacoes.filter(m=>m.tipo==='DEPOSITO').reduce((a,m)=>a+m.valor,0),saq=estado.movimentacoes.filter(m=>m.tipo==='SAQUE').reduce((a,m)=>a+m.valor,0),res=estado.entradas.filter(e=>e.resultado==='PENDENTE').reduce((a,e)=>a+capitalEntrada(e),0);document.getElementById('totalDepositos').textContent=formatBRL(dep);document.getElementById('totalSaques').textContent=formatBRL(saq);document.getElementById('totalReservado').textContent=formatBRL(estado.entradas.filter(e=>modalidadeValidaPainel(e)&&e.resultado==='PENDENTE').reduce((a,e)=>a+capitalEntrada(e),0));document.getElementById('totalDisponivel').textContent=formatBRL(estado.casas.reduce((a,c)=>a+disponivelCasa(c.id),0));renderizarHistoricoFinanceiro();const select=document.getElementById('movCasa');const prev=select.value;select.replaceChildren();estado.casas.forEach(c=>{const opt=document.createElement('option');opt.value=c.id;opt.textContent=`${c.nome} — ${c.conta}`;select.append(opt)});select.value=prev||select.options[0]?.value||'';}
             document.getElementById('btnMovimentacao').onclick=()=>{document.getElementById('movData').value=dataLocal();abrirModal('modalMov')};
             document.getElementById('fecharMov').onclick=()=>fecharModal('modalMov');
             document.getElementById('formMov').onsubmit=e=>{e.preventDefault();const tipo=document.getElementById('movTipo').value,casaId=document.getElementById('movCasa').value,valor=Number(document.getElementById('movValor').value);if(!Number.isFinite(valor)||valor<=0)return;if(tipo==='SAQUE'&&valor>disponivelCasa(casaId)){alert('Saldo disponível insuficiente para saque.');return;}estado.movimentacoes.push({id:'m_'+Date.now(),tipo,casaId,valor,data:document.getElementById('movData').value,obs:document.getElementById('movObs').value});salvarEstado();renderizarTudo();fecharModal('modalMov');e.target.reset();mostrarFeedback('Movimentação registrada.');};
