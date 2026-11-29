@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arbitbet — Terminal de arbitragem e entradas</title>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0e14"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+    <title>Arbitbet — Homologação local</title>
+<meta name="theme-color" content="#0b0e14"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -165,7 +165,7 @@
 @media(max-width:480px){#gridCalendario{gap:3px}#gridCalendario > div{padding:3px;border-radius:7px}}
 </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col"><div style="position:sticky;top:0;z-index:100;background:#854d0e;color:white;text-align:center;padding:6px;font-size:12px">HOMOLOGAÇÃO LOCAL — somente dados fictícios — Firebase desativado</div>
 
     <!-- Barra Superior -->
     <header class="sticky top-0 z-40 bg-darkbg/95 backdrop-blur border-b border-emerald-500/25 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -603,8 +603,8 @@
 <div id="modalLiquidar" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4"><div class="neon-card rounded-2xl w-full max-w-md p-5 space-y-4"><div class="flex justify-between"><h3 class="font-bold text-white">Finalizar entrada</h3><button id="fecharLiquidar" class="text-white">✕</button></div><p id="liquidarDescricao" class="text-xs text-slate-300"></p><form id="formLiquidar" class="space-y-4"><input type="hidden" id="liquidarId"><label class="block text-xs text-slate-300">Situação<select id="liquidarResultado" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="RED">RED</option><option value="REEMBOLSO">REEMBOLSO (stake devolvida)</option><option value="CASHOUT">CASHOUT</option></select></label><label id="liquidarRetornoWrap" class="hidden text-xs text-slate-300">Retorno total efetivamente recebido (R$)<input type="number" min="0" step="0.01" id="liquidarRetorno" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"></label><p id="liquidarPreview" class="mono text-neonGreen text-sm"></p><button type="submit" class="neon-btn rounded-xl px-4 py-3 w-full">Confirmar resultado</button></form></div></div>
     <script>
         (function () {
-            const STORAGE_KEY = 'arbitbet_terminal_v3_conferencia';
-            const OLD_KEY = 'arbitbet_terminal_v3_conferencia';
+            const STORAGE_KEY = 'arbitbet_painel_homologacao_local_v1';
+            const OLD_KEY = 'arbitbet_painel_homologacao_local_v1';
 
             // Base documental inicial: apenas valores identificados nos comprovantes.
             // Contas com dados incompletos continuam editáveis; não estimar saldos não comprovados.
@@ -1599,7 +1599,7 @@
             // A autenticação é controlada exclusivamente pelo módulo Firebase.
             document.getElementById('formLogin').onsubmit=e=>e.preventDefault();
             let deferredInstall;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('btnInstalar').style.display='inline-block'});document.getElementById('btnInstalar').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('btnInstalar').style.display='none';};
-            if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);
+            // Homologação local: service worker desativado.
 
 
             const drawer=document.getElementById('drawer'),backdrop=document.getElementById('drawerBackdrop');
@@ -1700,6 +1700,6 @@
             renderizarTudo();
         })();
     </script>
-    <script type="module" src="./firebase-ui.js"></script>
+    <script>document.getElementById("loginOverlay").style.display="none";</script>
 </body>
 </html>
