@@ -182,6 +182,10 @@
 }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
+<style id="arbitragens-visual-only">
+#sec-arbitragens thead th{text-align:center}
+#sec-arbitragens .arb-status{display:inline-flex;align-items:center;justify-content:center;width:80px;height:26px;font-size:10px;white-space:nowrap;letter-spacing:0;padding:0 3px;box-sizing:border-box}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -935,11 +939,20 @@
                 return [...grupos.values()].sort((a,b)=>b.registradaEm-a.registradaEm||b.ordem-a.ordem);
             }
 
+            function resumoVisualArbitragem(entradas){
+                const total=Math.round(entradas.reduce((sum,e)=>sum+calcularPnlEntrada(e),0)*100)/100;
+                const aberta=entradas.some(e=>!e.resultado||e.resultado==='PENDENTE');
+                const greens=entradas.filter(e=>['GREEN','GREEN_PA'].includes(e.resultado)).length;
+                const nomes={2:'Duplo Green',3:'Triplo Green',4:'Quádruplo Green',5:'Quíntuplo Green'};
+                return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',sufixo:!aberta&&total>0&&nomes[greens]?' · '+nomes[greens]:''};
+            }
+
             function renderizarArbitragens(){
                 const casaFiltro=document.getElementById('filtroCasaArbitragem').value;
                 const resultadoFiltro=document.getElementById('filtroResultadoArbitragem').value;
                 const grupos=agruparArbitragens(estado.entradas).map(grupo=>({
                     ...grupo,
+                    entradasCompletas:grupo.entradas,
                     entradas:grupo.entradas.filter(entrada=>{
                         const casaValida=casaFiltro==='TODAS'||entrada.casaId===casaFiltro;
                         const resultadoValido=resultadoFiltro==='TODOS'||(resultadoFiltro==='REEMBOLSO'?['REEMBOLSO','ANULADA'].includes(entrada.resultado):entrada.resultado===resultadoFiltro);
@@ -979,10 +992,10 @@
                     cell(row,'Nenhuma entrada encontrada para os filtros selecionados.','text-center text-slate-400').colSpan=8;
                     return;
                 }
-                for(const {entradas} of grupos.slice((paginas.arbitragens-1)*10,paginas.arbitragens*10)){
+                for(const {entradas,entradasCompletas} of grupos.slice((paginas.arbitragens-1)*10,paginas.arbitragens*10)){
                     const group=list.insertRow();
-                    const total=entradas.reduce((sum,entrada)=>sum+calcularPnlEntrada(entrada),0);
-                    cell(group,entradas[0].data+' · '+entradas.length+' entrada(s) · P&L '+formatPnlBRL(total),'bg-voidbg font-semibold text-slate-200').colSpan=8;
+                    const resumo=resumoVisualArbitragem(entradasCompletas);
+                    cell(group,entradasCompletas[0].data+' · '+entradasCompletas.length+' entrada(s) · P&L '+formatPnlBRL(resumo.total)+resumo.sufixo,'bg-voidbg font-semibold '+resumo.cor).colSpan=8;
                     for(const entrada of entradas){
                         const row=list.insertRow();
 
@@ -1011,7 +1024,7 @@
                         cell(row,formatBRL(entrada.stake),'whitespace-nowrap text-right');
                         const statusStyle=resultado==='PENDENTE'?'status-pending':resultado==='CASHOUT'?'status-cashout':['GREEN','GREEN_PA'].includes(resultado)?'status-green':resultado==='RED'?'status-red':'';
                         const badge=document.createElement('span');
-                        badge.className='inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide '+statusStyle;
+                        badge.className='arb-status rounded-full font-bold tracking-wide '+statusStyle;
                         badge.textContent=resultado.replace('_',' ');
                         cell(row,'','whitespace-nowrap text-center').append(badge);
                         cell(row,formatPnlBRL(pnl),'whitespace-nowrap text-right font-bold '+(pnl>0?'text-neonGreen':pnl<0?'text-neonRed':'text-slate-300'));
