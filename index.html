@@ -557,7 +557,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs text-slate-400 mb-1">Odd</label>
-                        <input id="entradaOdd" type="number" step="0.001" min="1.001" value="1.95" required class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white focus:outline-none focus:border-neonGreen" />
+                        <input id="entradaOdd" type="number" step="0.0001" min="1.0001" value="1.95" required class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white focus:outline-none focus:border-neonGreen" />
                     </div>
                     <div>
                         <label class="block text-xs text-slate-400 mb-1">Stake (R$)</label>
@@ -1045,7 +1045,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                             type.textContent=entrada.tipoAposta;
                             mercado.append(type);
                         }
-                        cell(row,entrada.odd==null?'—':Number(entrada.odd).toFixed(3),'text-right');
+                        cell(row,entrada.odd==null?'—':Number(entrada.odd).toFixed(4),'text-right');
                         cell(row,formatBRL(entrada.stake),'whitespace-nowrap text-right');
                         const statusStyle=resultado==='PENDENTE'?'status-pending':resultado==='CASHOUT'?'status-cashout':['GREEN','GREEN_PA'].includes(resultado)?'status-green':resultado==='RED'?'status-red':'';
                         const badge=document.createElement('span');
@@ -1130,7 +1130,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                             <div class="text-[11px] text-slate-400">${escapeHtml(casa.conta)}</div>
                         </td>
                         <td class="py-3 px-4 text-slate-200">${renderMercadoComLink(item)}</td>
-                        <td class="py-3 px-4 text-right text-slate-200">${item.categoria==='RODADAS_GRATIS'?'—':Number(item.odd).toFixed(3)}</td>
+                        <td class="py-3 px-4 text-right text-slate-200">${item.categoria==='RODADAS_GRATIS'?'—':Number(item.odd).toFixed(4)}</td>
                         <td class="py-3 px-4 text-right text-slate-200">${formatBRL(item.stake)}</td>
                         <td class="py-3 px-4 text-center">
                             <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ${isPending ? 'status-pending' : item.resultado === 'CASHOUT' ? 'status-cashout' : isGreen ? 'status-green' : 'status-red'}">
@@ -1424,7 +1424,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 if(['GREEN','GREEN_PA','CASHOUT'].includes(resultadoEscolhido) && (retornoCampo==='' || !Number.isFinite(retornoEscolhido) || retornoEscolhido<0)){alert('Informe o valor total recebido.');return;}
                 const anterior=estado.entradas.find(x=>x.id===editId);
                 const oddDigitada = Number(document.getElementById('entradaOdd').value);
-                const oddOriginalExibida = anterior?.odd==null?null:Number(Number(anterior.odd).toFixed(3));
+                const oddOriginalExibida = anterior?.odd==null?null:Number(Number(anterior.odd).toFixed(4));
                 const oddEscolhida = oddDigitada===oddOriginalExibida?anterior.odd:oddDigitada;
                 const proximaReserva=capitalEntrada({...anterior,odd:oddEscolhida,stake:stakeEscolhida});
                 const creditoAnterior=anterior&&anterior.casaId===casaEscolhida&&anterior.resultado==='PENDENTE'?capitalEntrada(anterior):0;
@@ -1582,7 +1582,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             }
             menuToggle.onclick=()=>{if(window.matchMedia('(min-width: 768px)').matches)setSidebarExpanded(!sidebarExpanded);else toggleDrawer(true)};document.getElementById('closeDrawer').onclick=()=>toggleDrawer(false);backdrop.onclick=()=>toggleDrawer(false);document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();navegarSecao(a.dataset.nav);toggleDrawer(false)}));navegarSecao(location.hash.slice(1)||'sec-resumo');
             function editarEntrada(e) {
-                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(3);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';atualizarCamposResultadoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';atualizarPreviewEntrada();abrirModal('modalEntrada');
+                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';atualizarCamposResultadoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';atualizarPreviewEntrada();abrirModal('modalEntrada');
             }
             function abrirLiquidacao(e) {
                 document.getElementById('liquidarId').value=e.id;
