@@ -462,7 +462,7 @@
                     <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
                         <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
                             <tr>
-                                <th scope="col" class="py-3 px-4 border-b border-darkborder">Data</th>
+                                <th scope="col" class="py-3 px-4 border-b border-darkborder text-center">Hora</th><th scope="col" class="py-3 px-4 border-b border-darkborder">Data</th>
                                 <th scope="col" class="py-3 px-4 border-b border-darkborder">Casa / Conta</th>
                                 <th scope="col" class="py-3 px-4 border-b border-darkborder">Mercado / Tipo</th>
                                 <th scope="col" class="py-3 px-4 border-b border-darkborder text-right">Odd</th>
@@ -948,6 +948,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 for(let n=1;n<=max;n++)botao(String(n),n,n===paginas[tipo]);
                 botao('Próxima',paginas[tipo]+1,paginas[tipo]===max);
             }
+            function horaArb(v){return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||''))?v:'';}
             function agruparArbitragens(entradas) {
                 const grupos=new Map();
                 entradas.forEach((entrada,ordem)=>{
@@ -960,7 +961,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     grupo.ordem=ordem;
                     grupos.set(id,grupo);
                 });
-                return [...grupos.values()].sort((a,b)=>b.registradaEm-a.registradaEm||b.ordem-a.ordem);
+                return [...grupos.values()].sort((a,b)=>String(b.entradas[0].data||'').localeCompare(String(a.entradas[0].data||''))||horaArb(b.entradas[0].horaPartida).localeCompare(horaArb(a.entradas[0].horaPartida))||b.registradaEm-a.registradaEm||b.ordem-a.ordem);
             }
 
             function resumoVisualArbitragem(entradas){
@@ -1013,13 +1014,13 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 }
                 if(!grupos.length){
                     const row=list.insertRow();
-                    cell(row,'Nenhuma entrada encontrada para os filtros selecionados.','text-center text-slate-400').colSpan=8;
+                    cell(row,'Nenhuma entrada encontrada para os filtros selecionados.','text-center text-slate-400').colSpan=9;
                     return;
                 }
                 for(const {entradas,entradasCompletas} of grupos.slice((paginas.arbitragens-1)*10,paginas.arbitragens*10)){
                     const group=list.insertRow();
                     const resumo=resumoVisualArbitragem(entradasCompletas);
-                    cell(group,entradasCompletas[0].data+' · '+entradasCompletas.length+' entrada(s) · P&L '+formatPnlBRL(resumo.total)+resumo.sufixo,'bg-voidbg font-semibold '+resumo.cor).colSpan=8;
+                    const hora=horaArb(entradasCompletas[0].horaPartida); const resumoCell=cell(group,entradasCompletas[0].data+' · '+entradasCompletas.length+' entrada(s) · P&L '+formatPnlBRL(resumo.total)+resumo.sufixo,'bg-voidbg font-semibold '+resumo.cor); resumoCell.colSpan=9; const editarHora=()=>{const v=prompt('Horário da partida (HH:MM; vazio para remover)',hora);if(v===null)return;const h=v.trim();if(h&&!horaArb(h))return alert('Informe um horário válido de 00:00 a 23:59.');const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,horaPartida:h}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarArbitragens();}catch(err){alert('Não foi possível salvar o horário.');}}; resumoCell.append(action('Editar horário '+hora,'text-sky-300',editarHora,'fa-pencil'));if(hora)resumoCell.append(document.createTextNode(' '+hora));
                     for(const entrada of entradas){
                         const row=list.insertRow();
 
@@ -1028,7 +1029,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         const resultado=entrada.resultado||'';
                         const rowTone=resultado==='PENDENTE'?'border-l-4 border-amber-400':pnl>0?'row-green':pnl<0?'row-red':'border-l-4 border-slate-500';
                         row.className=rowTone+' hover:brightness-110 transition';
-                        const dateParts=String(entrada.data||'').split('-');
+                        const horaCell=cell(row,hora,'whitespace-nowrap text-center text-sky-300');if(!hora)horaCell.append(action('Inserir horário','text-sky-300',editarHora,'fa-pencil'));const dateParts=String(entrada.data||'').split('-');
                         cell(row,dateParts.length===3?dateParts.reverse().join('/'):entrada.data||'','whitespace-nowrap text-slate-300');
                         const conta=cell(row,'','whitespace-nowrap');
                         const nome=document.createElement('div');
@@ -1620,7 +1621,8 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             };
             window.arbitbetCalculadoras=Object.freeze({
                 contas:()=>estado.casas.map(({id,nome,conta})=>({id,nome,conta})),
-                registrar(rows){
+                registrar(rows,horario='',dataPartida=''){
+                    if(horario&&!horaArb(horario))throw Error('Horário inválido.');if(dataPartida&&!/^\d{4}-\d{2}-\d{2}$/.test(dataPartida))throw Error('Data inválida.');
                     if(!Array.isArray(rows)||rows.length<2||rows.length>5)throw Error('Selecione de duas a cinco entradas.');
                     const arbitragemId=crypto.randomUUID();
                     const registradaEm=new Date().toISOString();
@@ -1630,7 +1632,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         if(!estado.casas.some(c=>c.id===casaId)||!mercado?.trim()||!Number.isFinite(odd)||odd<=1||!Number.isFinite(stake)||stake<=0||!['BACK','LAY'].includes(tipoAposta)||!Number.isFinite(comissao)||comissao<0||comissao>=1)throw Error('Confira casa, titular, mercado, odd e stake de cada entrada.');
                         const linkBilhete=linkBilheteSeguro(row.linkBilhete||'');
                         if(row.linkBilhete&&!linkBilhete)throw Error('Informe links HTTP ou HTTPS válidos.');
-                        const entry={id:crypto.randomUUID(),categoria:'ARBITRAGEM',arbitragemId,registradaEm,casaId,mercado:mercado.trim(),odd,stake,tipoAposta,comissao,freebet,pa,feito,data:dataLocal(),resultado:'PENDENTE'};
+                        const entry={id:crypto.randomUUID(),categoria:'ARBITRAGEM',arbitragemId,registradaEm,casaId,mercado:mercado.trim(),odd,stake,tipoAposta,comissao,freebet,pa,feito,data:dataPartida||dataLocal(),horaPartida:horario,resultado:'PENDENTE'};
                         if(tipoAposta==='LAY'){if(freebet||pa||!Number.isInteger(against)||against<0||against>4)throw Error('Configuração LAY inválida.');entry.contraResultado=against;}
                         if(linkBilhete)entry.linkBilhete=linkBilhete;
                         reservas.set(casaId,(reservas.get(casaId)||0)+capitalEntrada(entry));
