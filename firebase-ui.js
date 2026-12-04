@@ -110,7 +110,8 @@ async function safeSync(){
    return;
   }
   if(!sameState(latest,result.estado))window.arbitbetCloudBridge.replace(result.estado);
-  setBaseline({...result.estado,revisao:result.revisao});
+  remote={...result.estado,revisao:result.revisao,existe:true};
+  setBaseline(remote);
   $('cloudLocal').textContent=resumo(result.estado);
   $('cloudRemote').textContent=resumo(result.estado)+' · Revisão '+result.revisao;
  }catch(e){if(token===syncRunToken&&uid===currentUid)pauseSync(e.message);}
@@ -774,7 +775,9 @@ function start(){
    if(epoch!==authEpoch||uid!==currentUid)throw Error('Sessão alterada. Confira a nuvem.');
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante correção. Confira diferenças.');throw Error('Correção registrada na nuvem; confira alterações locais.');}
    window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes});
-   remote=next;startSafeSync(next);
+   remote={...next,existe:true};startSafeSync(remote);
+   $('cloudLocal').textContent=resumo(remote);
+   $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
   }finally{syncBusy=false;}
  };
  window.arbitbetExcluirEntrada=async id=>{
@@ -790,7 +793,9 @@ function start(){
    if(epoch!==authEpoch||uid!==currentUid)return;
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante exclusão. Confira diferenças.');throw Error('Exclusão registrada na nuvem; confira alterações locais.');}
    window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes});
-   remote=next;startSafeSync(next);
+   remote={...next,existe:true};startSafeSync(remote);
+   $('cloudLocal').textContent=resumo(remote);
+   $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
   }finally{syncBusy=false;}
  };
  lock();ready(false);
