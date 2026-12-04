@@ -458,7 +458,7 @@
                             <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
                         </select></div>
-</div><div id="arbitragemResumo" class="text-sm text-amber-300 mb-3"></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de arbitragens">
+</div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumo" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragem" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de arbitragens">
                     <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
                         <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
                             <tr>
@@ -488,7 +488,7 @@
                             <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
                         </select></div>
-</div><div id="arbitragemResumoDG" class="text-sm text-amber-300 mb-3"></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de duplo green">
+</div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumoDG" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragemDG" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de duplo green">
                     <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
                         <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
                             <tr>
@@ -1004,6 +1004,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',sufixo:!aberta&&total>0&&nomes[greens]?' · '+nomes[greens]:''};
             }
 
+            const gruposExpandidos=new Set();
             function renderizarArbitragens(){renderizarGrupo('ARBITRAGEM');renderizarGrupo('DUPLO_GREEN');}
             function renderizarGrupo(categoria){const dg=categoria==='DUPLO_GREEN',suf=dg?'DG':'',tipo=dg?'duplogreen':'arbitragens';
                 const casaFiltro=document.getElementById('filtroCasaArbitragem'+suf).value;
@@ -1045,17 +1046,29 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     button.onclick=handler;
                     return button;
                 }
+                const visiveis=grupos.slice((paginas[tipo]-1)*10,paginas[tipo]*10);
+                const chaveGrupo=g=>categoria+':'+(g.entradasCompletas[0].arbitragemId||g.entradasCompletas[0].id);
+                const controle=document.getElementById('toggleArbitragem'+suf);
+                const atualizarControle=()=>{const todos=visiveis.length>0&&visiveis.every(g=>gruposExpandidos.has(chaveGrupo(g)));controle.textContent=todos?'Recolher todas':'Expandir todas';controle.disabled=!visiveis.length;};
+                controle.onclick=()=>{const todos=visiveis.every(g=>gruposExpandidos.has(chaveGrupo(g)));visiveis.forEach(g=>todos?gruposExpandidos.delete(chaveGrupo(g)):gruposExpandidos.add(chaveGrupo(g)));renderizarGrupo(categoria);};atualizarControle();
                 if(!grupos.length){
                     const row=list.insertRow();
                     cell(row,'Nenhuma entrada encontrada para os filtros selecionados.','text-center text-slate-400').colSpan=9;
                     return;
                 }
-                for(const {entradas,entradasCompletas} of grupos.slice((paginas[tipo]-1)*10,paginas[tipo]*10)){
+                for(const item of visiveis){
+                    const {entradas,entradasCompletas}=item,key=chaveGrupo(item);
                     const group=list.insertRow();
                     const resumo=resumoVisualArbitragem(entradasCompletas);
                     const hora=horaArb(entradasCompletas[0].horaPartida); const dataGrupo=String(entradasCompletas[0].data||''); const partesGrupo=dataGrupo.split('-'); const resumoCell=cell(group,(partesGrupo.length===3?partesGrupo.reverse().join('/'):dataGrupo)+' · '+entradasCompletas.length+' entrada(s) · P&L '+formatPnlBRL(resumo.total)+resumo.sufixo,'bg-voidbg font-semibold '+resumo.cor); resumoCell.colSpan=9; const editarHora=()=>{const v=prompt('Horário da partida (HH:MM; vazio para remover)',hora);if(v===null)return;const h=v.trim();if(h&&!horaArb(h))return alert('Informe um horário válido de 00:00 a 23:59.');const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,horaPartida:h}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarArbitragens();}catch(err){alert('Não foi possível salvar o horário.');}}; const horaPrefix=document.createElement('span');horaPrefix.className='text-sky-300 whitespace-nowrap';if(hora)horaPrefix.append(document.createTextNode(hora+' '));horaPrefix.append(action('Editar horário '+hora,'text-sky-300',editarHora,'fa-pencil'));horaPrefix.append(document.createTextNode(' · '));resumoCell.prepend(horaPrefix); resumoCell.append(action(dg?'Mover para Arbitragens':'Mover para Duplo Green','text-sky-300',()=>{const destino=dg?'ARBITRAGEM':'DUPLO_GREEN';if(!confirm('Mover todas as '+entradasCompletas.length+' entradas para '+(dg?'Arbitragens':'Duplo Green')+'?'))return;const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,categoria:destino}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarTudo();mostrarFeedback('Operação transferida.');}catch(err){alert('Não foi possível transferir a operação.');}},'fa-right-left'));
+                    const detalhes=[];
+                    const seta=action('Expandir operação','text-sky-300',()=>alternar(),'fa-chevron-right');
+                    resumoCell.prepend(seta);resumoCell.style.cursor='pointer';
+                    const atualizar=()=>{const aberto=gruposExpandidos.has(key);detalhes.forEach(row=>row.style.display=aberto?'':'none');seta.setAttribute('aria-expanded',String(aberto));seta.title=aberto?'Recolher operação':'Expandir operação';seta.setAttribute('aria-label',seta.title);seta.firstChild.className='fa-solid '+(aberto?'fa-chevron-down':'fa-chevron-right');};
+                    const alternar=()=>{gruposExpandidos.has(key)?gruposExpandidos.delete(key):gruposExpandidos.add(key);atualizar();atualizarControle();};
+                    resumoCell.onclick=e=>{if(!e.target.closest('button,a'))alternar();};
                     for(const entrada of entradas){
-                        const row=list.insertRow();
+                        const row=list.insertRow();detalhes.push(row);
 
                         const casa=obterCasaPorId(entrada.casaId);
                         const pnl=calcularPnlEntrada(entrada);
@@ -1102,6 +1115,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                             :action('Editar liquidação','text-neonGreen',()=>abrirLiquidacao(entrada),'fa-check'));
                         actions.append(remove);
                     }
+                    atualizar();
                 }
             }
             function navegarSecao(id){
