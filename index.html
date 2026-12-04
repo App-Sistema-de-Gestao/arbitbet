@@ -1023,6 +1023,32 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const d=String(e.data||'').slice(0,10);
                 return !!d&&(!a||d>=a)&&(!b||d<=b);
             }
+            // Projeção somente visual; não altera entradas nem P&L realizado.
+            function previsaoOperacao(es){
+                if(es.length<2||es.some(e=>e.resultado&&e.resultado!=='PENDENTE'))return null;
+                if(es.some(e=>e.tipoAposta!=='BACK'||!Number.isFinite(Number(e.odd))||Number(e.odd)<=1||!Number.isFinite(Number(e.stake))||Number(e.stake)<=0||!Number.isFinite(Number(e.comissao??0))||Number(e.comissao??0)<0||Number(e.comissao??0)>1||!e.mercado))return null;
+                const cenarios=new Map();
+                let capital=0;
+                for(const e of es){
+                    const stake=Number(e.stake), custo=e.freebet?0:stake;
+                    const retorno=custo+stake*(Number(e.odd)-1)*(1-Number(e.comissao??0));
+                    const chave=String(e.mercado).trim().toLowerCase().replace(/\s+/g,' ');
+                    capital+=custo;cenarios.set(chave,(cenarios.get(chave)||0)+retorno);
+                }
+                if(cenarios.size<2)return null;
+                const valores=[...cenarios.values()].map(v=>Math.round((v-capital)*100)/100);
+                return {min:Math.min(...valores),max:Math.max(...valores)};
+            }
+            function operacoesCalendario(entradas){
+                const grupos=new Map();
+                for(const e of entradas){
+                    const agrupada=['ARBITRAGEM','DUPLO_GREEN'].includes(e.categoria)&&e.arbitragemId;
+                    const chave=JSON.stringify([dataResultadoPainel(e),agrupada?e.categoria:'AVULSA',agrupada?e.arbitragemId:e.id]);
+                    if(!grupos.has(chave))grupos.set(chave,[]);
+                    grupos.get(chave).push(e);
+                }
+                return [...grupos.values()];
+            }
             const gruposExpandidos=new Set();
             function renderizarArbitragens(){renderizarGrupo('ARBITRAGEM');renderizarGrupo('DUPLO_GREEN');}
             function renderizarGrupo(categoria){const dg=categoria==='DUPLO_GREEN',suf=dg?'DG':'',tipo=dg?'duplogreen':'arbitragens';
@@ -1080,6 +1106,8 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     const group=list.insertRow();
                     const resumo=resumoVisualArbitragem(entradasCompletas);
                     const hora=horaArb(entradasCompletas[0].horaPartida); const dataGrupo=String(entradasCompletas[0].data||''); const partesGrupo=dataGrupo.split('-'); const resumoCell=cell(group,(partesGrupo.length===3?partesGrupo.reverse().join('/'):dataGrupo)+' · '+entradasCompletas.length+' entrada(s) · P&L '+formatPnlBRL(resumo.total)+resumo.sufixo,'bg-voidbg font-semibold '+resumo.cor); resumoCell.colSpan=9; const editarHora=()=>{const v=prompt('Horário da partida (HH:MM; vazio para remover)',hora);if(v===null)return;const h=v.trim();if(h&&!horaArb(h))return alert('Informe um horário válido de 00:00 a 23:59.');const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,horaPartida:h}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarArbitragens();}catch(err){alert('Não foi possível salvar o horário.');}}; const horaPrefix=document.createElement('span');horaPrefix.className='text-sky-300 whitespace-nowrap';if(hora)horaPrefix.append(document.createTextNode(hora+' '));horaPrefix.append(action('Editar horário '+hora,'text-sky-300',editarHora,'fa-pencil'));horaPrefix.append(document.createTextNode(' · '));resumoCell.prepend(horaPrefix); resumoCell.append(action(dg?'Mover para Arbitragens':'Mover para Duplo Green','text-sky-300',()=>{const destino=dg?'ARBITRAGEM':'DUPLO_GREEN';if(!confirm('Mover todas as '+entradasCompletas.length+' entradas para '+(dg?'Arbitragens':'Duplo Green')+'?'))return;const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,categoria:destino}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarTudo();mostrarFeedback('Operação transferida.');}catch(err){alert('Não foi possível transferir a operação.');}},'fa-right-left'));
+                    const previsao=previsaoOperacao(entradasCompletas);
+                    if(previsao){const p=document.createElement('span');p.className='text-amber-400 ml-3 whitespace-nowrap';p.title='Faixa teórica: resultados exclusivos e cobertura completa, sem pagamento antecipado adicional';p.textContent=formatBRL(previsao.min)+' ~ '+formatBRL(previsao.max);resumoCell.append(p);}
                     const detalhes=[];
                     const seta=action('Expandir operação','text-sky-300',()=>alternar(),'fa-chevron-right');
                     resumoCell.prepend(seta);resumoCell.style.cursor='pointer';
@@ -1250,6 +1278,13 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const qtdPorDia = {};
                 let totalMes = 0;
                 let opsMes = 0;
+                const previstoPorDia={};
+                for(const es of operacoesCalendario(estado.entradas.filter(e=>e.data&&modalidadeValidaPainel(e)))){
+                    const [y,m,d]=dataResultadoPainel(es[0]).split('-').map(Number);
+                    if(y!==ano||m-1!==mes)continue;
+                    qtdPorDia[d]=(qtdPorDia[d]||0)+1;opsMes++;
+                    if(['ARBITRAGEM','DUPLO_GREEN'].includes(es[0].categoria)&&es[0].arbitragemId){const p=previsaoOperacao(es);if(p)previstoPorDia[d]=(previstoPorDia[d]||0)+Math.round(p.min*100);}
+                }
 
                 estado.entradas.forEach((e) => {
                     if (!e.data || !modalidadeValidaPainel(e)) return;
@@ -1258,9 +1293,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         const pnl = calcularPnlEntrada(e);
                         if(e.resultado==='PENDENTE')return;
                         pnlPorDia[d] = (pnlPorDia[d] || 0) + pnl;
-                        qtdPorDia[d] = (qtdPorDia[d] || 0) + 1;
                         totalMes += pnl;
-                        opsMes += 1;
                     }
                 });
 
@@ -1276,7 +1309,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 }
 
                 for (let dia = 1; dia <= totalDiasMes; dia++) {
-                    const temOp = Object.prototype.hasOwnProperty.call(pnlPorDia, dia);
+                    const temOp = Object.prototype.hasOwnProperty.call(qtdPorDia, dia);
                     const val = pnlPorDia[dia] || 0;
                     const qtd = qtdPorDia[dia] || 0;
 
@@ -1301,10 +1334,10 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                             <span class="font-bold">${String(dia).padStart(2,"0")}</span>
                             ${qtd > 0 ? `<span class="text-[9px] px-1 rounded bg-white/10 text-slate-200">${qtd===1?"Op":"Ops"} ${String(qtd).padStart(2,"0")}</span>` : ''}
                         </div>
-                        <div class="flex justify-end text-right min-w-0">${textoPnl}</div>
+                        <div class="flex justify-between gap-0.5 text-right min-w-0">${Object.prototype.hasOwnProperty.call(previstoPorDia,dia)?`<span title="Mínimo teórico das operações abertas calculáveis" class="text-amber-400 font-bold mono">${(previstoPorDia[dia]/100).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`:"<i></i>"}${textoPnl}</div>
                     `;
-                    const pnlSpan=cel.querySelector("div:last-child > span");
-                    if(pnlSpan)cel.style.setProperty("--pnl-chars",String(pnlSpan.textContent.length));
+                    const pnlSpan=cel.querySelector("div:last-child > span:last-child");
+                    if(pnlSpan)cel.style.setProperty("--pnl-chars",String(pnlSpan.textContent.length+(Object.prototype.hasOwnProperty.call(previstoPorDia,dia)?cel.querySelector("div:last-child > span").textContent.length+1:0)));
                     cel.addEventListener("pointerdown",()=>cel.classList.add("dia-toque"));
                     for(const event of ["pointerup","pointercancel","pointerleave"])cel.addEventListener(event,()=>cel.classList.remove("dia-toque"));
                     grid.appendChild(cel);
