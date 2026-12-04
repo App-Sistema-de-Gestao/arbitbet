@@ -209,9 +209,7 @@ export async function excluirEntradaConfirmada(entrada, confirmado){
  return runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(auth?.currentUser?.uid!==uid||!snap.exists())throw Error('Conta ou nuvem indisponível.');
   const cloud=snap.data();validarEstado(cloud);
-  const found=cloud.entradas.find(x=>x.id===entrada.id);
-  if(!found||!equal(found,entrada))throw Error('Entrada ausente ou alterada na nuvem. Confira antes de excluir.');
-  const next={...cloud,entradas:cloud.entradas.filter(x=>x.id!==entrada.id),revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
+  const next=estadoAposExcluir(cloud,entrada);
   tx.set(ref,next);return next;
  });
 }
@@ -565,10 +563,43 @@ export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado
   if(auth?.currentUser?.uid!==uid||!snap.exists())throw Error('Conta ou nuvem indisponível.');
   const cloud=snap.data();validarEstado(cloud);
   if(!Number.isInteger(cloud.revisao)||cloud.revisao<1)throw Error('Revisão inválida.');
+  const next=estadoAposCorrigir(cloud,anterior,valor);
+  tx.set(ref,next);return next;
+ });
+}
+
+function estadoAposExcluir(cloud,entrada){
+  const found=cloud.entradas.find(x=>x.id===entrada.id);
+  if(!found||!equal(found,entrada))throw Error('Entrada ausente ou alterada na nuvem. Confira antes de excluir.');
+  const next={...cloud,entradas:cloud.entradas.filter(x=>x.id!==entrada.id),revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
+ return next;
+}
+function estadoAposCorrigir(cloud,anterior,valor){
   const found=cloud.movimentacoes.find(x=>x.id===anterior.id);
   if(!found||!equal(found,anterior))throw Error('Movimentação ausente ou alterada na nuvem. Confira antes de corrigir.');
   const movimentacoes=valor===null?cloud.movimentacoes.filter(x=>x.id!==anterior.id):cloud.movimentacoes.map(x=>x.id===anterior.id?{...x,valor}:x);
   const next={...cloud,movimentacoes,revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
-  tx.set(ref,next);return next;
+ return next;
+}
+export async function testarExclusoesLaboratorio(){
+ const uid=usuarioAtual().uid,ref=laboratorioRef(uid);
+ const resultado=await runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(auth?.currentUser?.uid!==uid||!snap.exists()||snap.data().tipo!=='arbitbet-sync-lab-v1')throw Error('Laboratório isolado não iniciado ou conta alterada.');
+  const d=snap.data();
+  const a={id:'lab-a',casaId:'lab-c'},b={id:'lab-b',casaId:'lab-c',arbitragemId:'lab-g'},c={id:'lab-c2',casaId:'lab-c',arbitragemId:'lab-g'};
+  const dep={id:'lab-d',casaId:'lab-c',tipo:'DEPOSITO',valor:100},saq={id:'lab-s',casaId:'lab-c',tipo:'SAQUE',valor:20};
+  let e={casas:[{id:'lab-c'}],entradas:[a,b,c],movimentacoes:[dep,saq],revisao:1};
+  const check=(ok)=>{if(!ok)throw Error('Falha de validação fictícia.');};
+  e=estadoAposExcluir(e,a);check(e.entradas.length===2);
+  e=estadoAposExcluir(e,b);e=estadoAposExcluir(e,c);check(e.entradas.length===0);
+  e=estadoAposCorrigir(e,dep,150);check(e.movimentacoes[0].valor===150);
+  e=estadoAposCorrigir(e,{...dep,valor:150},null);check(e.movimentacoes.length===1);
+  e=estadoAposCorrigir(e,saq,30);check(e.movimentacoes[0].valor===30);
+  e=estadoAposCorrigir(e,{...saq,valor:30},null);check(e.movimentacoes.length===0&&e.revisao===8&&e.casas.length===1);
+  const conc=testarConciliacaoEmMemoria();check(conc.aprovados===conc.total);
+  const relatorio={id:crypto.randomUUID(),operacoes:7,conciliacao:conc.aprovados,testadoEm:new Date().toISOString()};
+  tx.set(ref,{...d,testeExclusoes:relatorio,revisao:d.revisao+1,atualizadoEm:relatorio.testadoEm});return relatorio;
  });
+ const check=await getDocFromServer(ref);if(auth?.currentUser?.uid!==uid||!check.exists()||!equal(check.data().testeExclusoes,resultado))throw Error('Relatório isolado não confirmado.');return resultado;
 }
