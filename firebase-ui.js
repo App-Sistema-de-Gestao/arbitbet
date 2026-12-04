@@ -269,6 +269,8 @@ function modal(){
  // A sincronização transacional segura continua ativa; o legado não é exposto.
  const merge=button('Mesclar sem excluir',mergeCloud);merge.id='cloudMerge';actions.append(merge);
  actions.append(button('Diagnosticar diferenças (somente leitura)',diagnose));
+ actions.append(button('Backup da nuvem (JSON)',()=>exportCloudReadOnly(false)));
+ actions.append(button('Diagnóstico detalhado (JSON)',()=>exportCloudReadOnly(true)));
  actions.append(button('Verificar este dispositivo (somente leitura)',async()=>{try{const data=await consultarNuvem();if(!data.existe||!valid(data))throw Error('Nuvem indisponível');const local=window.arbitbetCloudBridge.get();const d=differences(local,data);const iguais=sameState(local,data);remote=data;$('cloudLocal').textContent=resumo(local);$('cloudRemote').textContent=resumo(data)+' · Revisão '+data.revisao;info((iguais?'DISPOSITIVO CONFERIDO: dados idênticos. ':'ATENÇÃO: existem diferenças. ')+diagnosticText(d)+'. Nenhum dado foi gravado ou restaurado.');}catch(e){info('Verificação interrompida: '+e.message);}}));
  actions.append(button('Pré-voo financeiro (somente leitura + backup)',async()=>{try{
   if(!email)throw Error('Entre no Firebase.');
@@ -546,6 +548,35 @@ async function restoreCloudImpl(){
  catch(e){info('Falha ao restaurar: '+e.message);}
 }
 
+function detailedDifferences(local,cloud){
+ const d=differences(local,cloud), result={};
+ for(const field of Object.keys(d)){
+  const a=new Map(local[field].map(x=>[String(x.id),x])),b=new Map(cloud[field].map(x=>[String(x.id),x]));
+  result[field]={apenasLocal:d[field].apenasLocal.map(id=>a.get(id)),apenasNuvem:d[field].apenasNuvem.map(id=>b.get(id)),divergentes:d[field].divergentes.map(id=>{
+   const l=a.get(id),n=b.get(id);
+   return {id,local:l,nuvem:n,campos:[...new Set([...Object.keys(l),...Object.keys(n)])].filter(k=>stable(l[k])!==stable(n[k])).map(k=>({campo:k,localPresente:Object.hasOwn(l,k),nuvemPresente:Object.hasOwn(n,k),local:l[k]??null,nuvem:n[k]??null}))};
+  })};
+ }
+ return result;
+}
+async function exportCloudReadOnly(detailed){
+ try{
+  if(!currentUid||!email)throw Error('Entre no Firebase.');
+  const uid=currentUid,epoch=authEpoch;
+  const cloud=await consultarNuvem();
+  if(uid!==currentUid||epoch!==authEpoch)throw Error('Conta mudou durante a consulta.');
+  if(!cloud.existe||!valid(cloud))throw Error('Dados da nuvem indisponíveis.');
+  const local=window.arbitbetCloudBridge.get();
+  if(detailed){
+   const report=detailedDifferences(local,cloud);
+   downloadJson({revisao:cloud.revisao,diferencas:report},'arbitbet-diagnostico-detalhado');
+   info('Diagnóstico detalhado baixado · revisão '+cloud.revisao+' · '+diagnosticText(differences(local,cloud))+'. Nenhum dado alterado.');
+  }else{
+   downloadJson({casas:cloud.casas,entradas:cloud.entradas,movimentacoes:cloud.movimentacoes,revisao:cloud.revisao},'arbitbet-backup-nuvem');
+   info('Backup da nuvem baixado · revisão '+cloud.revisao+'. Nenhum dado alterado.');
+  }
+ }catch(e){info('Exportação interrompida: '+e.message);}
+}
 async function diagnose(){
  try{
   info('Comparando dados locais e nuvem, sem gravar...');
