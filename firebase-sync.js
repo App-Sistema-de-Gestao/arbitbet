@@ -8,6 +8,7 @@ let auth, db;
 const pathFor = uid => doc(db, 'users', uid, 'state', 'current');
 
 export function configurarFirebase(config) {
+  throw new Error('Preview isolado: conexão Firebase desativada até configuração de projeto exclusivo.');
   if (!config || !['apiKey','authDomain','projectId','appId'].every(k => typeof config[k] === 'string' && config[k].trim())) {
     throw new Error('Configuração Firebase Web incompleta. Nenhum dado foi enviado.');
   }
