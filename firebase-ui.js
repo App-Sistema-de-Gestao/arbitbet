@@ -116,6 +116,16 @@ async function safeSync(){
  }catch(e){if(token===syncRunToken&&uid===currentUid)pauseSync(e.message);}
  finally{syncBusy=false;}
 }
+async function aguardarSincronizacaoParaCorrecao(){
+ const uid=currentUid,epoch=authEpoch;
+ const guard=()=>{if(!uid||uid!==currentUid||epoch!==authEpoch||maintenance()||maintenanceBusy||uploadBusy||!syncBaseline)throw Error('Sincronização indisponível. Confira Nuvem antes de continuar.');};
+ guard();
+ for(let i=0;syncBusy&&i<100;i++){await new Promise(resolve=>setTimeout(resolve,100));guard();}
+ if(syncBusy)throw Error('Gravação em andamento. Tente novamente.');
+ if(!sameState(window.arbitbetCloudBridge.get(),syncBaseline))await safeSync();
+ guard();
+ if(syncBusy||!sameState(window.arbitbetCloudBridge.get(),syncBaseline))throw Error('Alterações pendentes ou conflito. Confira Nuvem.');
+}
 function startSafeSync(data){
  stopSafeSync();
  if(maintenance()||!data?.existe||!valid(data))return;
@@ -270,7 +280,6 @@ function modal(){
  const merge=button('Mesclar sem excluir',mergeCloud);merge.id='cloudMerge';actions.append(merge);
  actions.append(button('Diagnosticar diferenças (somente leitura)',diagnose));
  actions.append(button('Backup da nuvem (JSON)',()=>exportCloudReadOnly(false)));
- actions.append(button('Recuperação autorizada — revisão 175',recuperarDezembro));
  actions.append(button('Diagnóstico detalhado (JSON)',()=>exportCloudReadOnly(true)));
  actions.append(button('Verificar este dispositivo (somente leitura)',async()=>{try{const data=await consultarNuvem();if(!data.existe||!valid(data))throw Error('Nuvem indisponível');const local=window.arbitbetCloudBridge.get();const d=differences(local,data);const iguais=sameState(local,data);remote=data;$('cloudLocal').textContent=resumo(local);$('cloudRemote').textContent=resumo(data)+' · Revisão '+data.revisao;info((iguais?'DISPOSITIVO CONFERIDO: dados idênticos. ':'ATENÇÃO: existem diferenças. ')+diagnosticText(d)+'. Nenhum dado foi gravado ou restaurado.');}catch(e){info('Verificação interrompida: '+e.message);}}));
  actions.append(button('Pré-voo financeiro (somente leitura + backup)',async()=>{try{
@@ -578,43 +587,6 @@ async function exportCloudReadOnly(detailed){
   }
  }catch(e){info('Exportação interrompida: '+e.message);}
 }
-async function recuperarDezembro(){
- if(!maintenance()||!currentUid||maintenanceBusy||syncBusy||uploadBusy)return info('Ative manutenção e aguarde operações.');
- const picker=document.createElement('input');picker.type='file';picker.accept='.json,application/json';
- picker.onchange=async()=>{
-  if(!picker.files?.[0]||!maintenance()||!currentUid||maintenanceBusy||syncBusy||uploadBusy)return;
-  maintenanceBusy=true;
-  const uid=currentUid,epoch=authEpoch;
-  const guard=()=>{if(uid!==currentUid||epoch!==authEpoch||!maintenance())throw Error('Conta ou manutenção alterada.');};
-  const hash=async x=>{
-   if(!valid(x))throw Error('Arquivo inválido.');
-   const norm=JSON.stringify(['casas','entradas','movimentacoes'].map(k=>[...x[k]].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(canonical)));
-   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(norm))),b=>b.toString(16).padStart(2,'0')).join('');
-  };
-  let written=false;
-  try{
-   const candidate=JSON.parse(await picker.files[0].text());
-   const local=clone(window.arbitbetCloudBridge.get()),cloud=await consultarNuvem();
-   guard();
-   if(await hash(candidate)!=='d10a300e6d3f480287b25ec6774761e39f9be352b69f5a13e664e79748ecc622'||await hash(local)!=='2bdb47ab943897687d9810f7db0a014c44517dd6c40b60db2f6f985198dbdd20'||cloud.revisao!==175||await hash(cloud)!=='4b63f50379b7b45d78da081dd172c063c0f2aedf99809e5d616c47988c347648')throw Error('Arquivo ou base diferente da recuperação autorizada. Não prossiga.');
-   guard();
-   if(!confirm('Recuperação conferida: 14 casas, 104 entradas, 49 movimentações. Excluir kgkgkk e um depósito Jogada7 de R$ 150. Confirma que guardou os backups local e remoto e deseja gravar na nuvem?'))return;
-   guard();
-   if(!sameState(local,window.arbitbetCloudBridge.get()))throw Error('Dados locais mudaram.');
-   const rev=await gravarComConfirmacao(candidate,175,true);written=true;
-   guard();
-   const check=await consultarNuvem();guard();
-   if(check.revisao!==rev||!sameState(candidate,check)||!sameState(local,window.arbitbetCloudBridge.get()))throw Error('Conferência posterior divergente.');
-   window.arbitbetCloudBridge.replace({casas:candidate.casas,entradas:candidate.entradas,movimentacoes:candidate.movimentacoes});
-   if(!sameState(candidate,window.arbitbetCloudBridge.get()))throw Error('Conferência local falhou.');
-   remote=check;showMaintenance();
-   $('cloudLocal').textContent=resumo(candidate);$('cloudRemote').textContent=resumo(check)+' · Revisão '+rev;
-   info('RECUPERAÇÃO CONFERIDA · revisão '+rev+' · dados locais e nuvem idênticos. Manutenção mantida.');
-  }catch(e){info('Recuperação interrompida: '+e.message+(written?' A nuvem já recebeu a gravação; não repita.':' Consulte a nuvem antes de repetir.'));}
-  finally{maintenanceBusy=false;}
- };
- picker.click();
-}
 async function diagnose(){
  try{
   info('Comparando dados locais e nuvem, sem gravar...');
@@ -788,6 +760,7 @@ function start(){
   }catch(e){if(active()){status.textContent='Acesso aguardando conferência: '+e.message;retry.classList.remove('hidden');retry.onclick=()=>{if(active())void prepare(user,epoch);};}}
  }
  window.arbitbetCorrigirMovimentacao=async (anterior,valor)=>{
+  await aguardarSincronizacaoParaCorrecao();
   if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
   const uid=currentUid,epoch=authEpoch,local=window.arbitbetCloudBridge.get();
   if(!sameState(local,syncBaseline))throw Error('Aguarde a sincronização das alterações pendentes.');
@@ -804,6 +777,7 @@ function start(){
   }finally{syncBusy=false;}
  };
  window.arbitbetExcluirEntrada=async id=>{
+  await aguardarSincronizacaoParaCorrecao();
   if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
   const uid=currentUid,epoch=authEpoch,local=window.arbitbetCloudBridge.get();
   if(!sameState(local,syncBaseline))throw Error('Aguarde a sincronização das alterações pendentes.');
