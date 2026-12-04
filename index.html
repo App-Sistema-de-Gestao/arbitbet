@@ -382,7 +382,7 @@
                             <button id="btnMesAnterior" class="w-8 h-8 rounded-lg bg-voidbg border border-darkborder hover:border-neonGreen/60 text-slate-300 hover:text-neonGreen flex items-center justify-center transition" aria-label="Mês anterior">
                                 <i class="fa-solid fa-chevron-left text-xs"></i>
                             </button>
-                            <span id="labelMesAtual" class="text-xs sm:text-sm font-bold mono text-white min-w-[125px] text-center">Novembro 2026</span>
+                            <span id="labelMesAtual" class="text-xs sm:text-sm font-bold mono text-white min-w-[125px] text-center">Carregando...</span>
                             <button id="btnMesProximo" class="w-8 h-8 rounded-lg bg-voidbg border border-darkborder hover:border-neonGreen/60 text-slate-300 hover:text-neonGreen flex items-center justify-center transition" aria-label="Próximo mês">
                                 <i class="fa-solid fa-chevron-right text-xs"></i>
                             </button>
@@ -713,7 +713,9 @@
             function dataResultadoPainel(e){return String(e.data||e.finalizadaEm||'').slice(0,10);}
             function modalidadeValidaPainel(e){return modalidadePainel==='todas'||(modalidadePainel==='arbitragens'?e.categoria==='ARBITRAGEM':modalidadePainel==='duplogreen'?e.categoria==='DUPLO_GREEN':!['ARBITRAGEM','DUPLO_GREEN'].includes(e.categoria));}
             function progressoLimitesPainel(pnl,meta,stop){const total=meta+stop,zero=total?100*stop/total:50,pos=total?Math.max(0,Math.min(100,100*(pnl+stop)/total)):zero;return {zero,pos,estado:meta>0&&pnl>=meta?'Meta batida':stop>0&&pnl<=-stop?'Stop atingido':'Em andamento'};}
-            let mesExibido = new Date(2026, 10, 1); // Novembro 2026
+            let mesExibido = new Date();
+            mesExibido.setDate(1);
+            mesExibido.setHours(0, 0, 0, 0); // Mês atual do dispositivo ao abrir
 
             function carregarEstado() {
                 try {
