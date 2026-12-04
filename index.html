@@ -457,7 +457,7 @@
                             <option value="TODOS">Todos</option>
                             <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
-                        </select></div>
+                        </select><select id="periodo-arbitragens" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-arbitragens" class="flex flex-wrap gap-2 items-center" style="display:none"><input type="date" id="inicio-arbitragens" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-arbitragens" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div></div>
 </div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumo" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragem" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de arbitragens">
                     <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
                         <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
@@ -487,7 +487,7 @@
                             <option value="TODOS">Todos</option>
                             <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
-                        </select></div>
+                        </select><select id="periodo-duplogreen" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-duplogreen" class="flex flex-wrap gap-2 items-center" style="display:none"><input type="date" id="inicio-duplogreen" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-duplogreen" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div></div>
 </div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumoDG" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragemDG" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de duplo green">
                     <table class="w-full text-left border-separate border-spacing-0 min-w-[900px]">
                         <thead class="sticky top-0 z-10 bg-voidbg text-[11px] uppercase tracking-wider text-slate-400">
@@ -524,7 +524,7 @@
                             <option value="TODOS">Todos</option>
                             <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
-                        </select>
+                        </select><select id="periodo-avulsas" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-avulsas" class="flex flex-wrap gap-2 items-center" style="display:none"><input type="date" id="inicio-avulsas" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-avulsas" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div>
                     </div>
                 </div>
 
@@ -1004,6 +1004,25 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',sufixo:!aberta&&total>0&&nomes[greens]?' · '+nomes[greens]:''};
             }
 
+            function dataLocalFiltro(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+            function intervaloFiltro(p,agora,inicio='',fim=''){
+                const hoje=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate()), deslocar=n=>new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()+n), fmt=dataLocalFiltro;
+                if(p==='today')return [fmt(hoje),fmt(hoje)];
+                if(p==='yesterday')return [fmt(deslocar(-1)),fmt(deslocar(-1))];
+                if(p==='week')return [fmt(deslocar(-6)),fmt(hoje)];
+                if(p==='month')return [fmt(new Date(hoje.getFullYear(),hoje.getMonth(),1)),fmt(new Date(hoje.getFullYear(),hoje.getMonth()+1,0))];
+                if(p==='previous')return [fmt(new Date(hoje.getFullYear(),hoje.getMonth()-1,1)),fmt(new Date(hoje.getFullYear(),hoje.getMonth(),0))];
+                if(p==='specific')return [inicio,inicio];
+                if(p==='custom')return [inicio,fim];
+                return ['',''];
+            }
+            function filtroDataValido(e,tipo){
+                const p=document.getElementById('periodo-'+tipo).value;
+                if(p==='all')return true;
+                const [a,b]=intervaloFiltro(p,new Date(),document.getElementById('inicio-'+tipo).value,document.getElementById('fim-'+tipo).value);
+                const d=String(e.data||'').slice(0,10);
+                return !!d&&(!a||d>=a)&&(!b||d<=b);
+            }
             const gruposExpandidos=new Set();
             function renderizarArbitragens(){renderizarGrupo('ARBITRAGEM');renderizarGrupo('DUPLO_GREEN');}
             function renderizarGrupo(categoria){const dg=categoria==='DUPLO_GREEN',suf=dg?'DG':'',tipo=dg?'duplogreen':'arbitragens';
@@ -1015,7 +1034,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     entradas:grupo.entradas.filter(entrada=>{
                         const casaValida=casaFiltro==='TODAS'||entrada.casaId===casaFiltro;
                         const resultadoValido=resultadoFiltro==='TODOS'||(resultadoFiltro==='REEMBOLSO'?['REEMBOLSO','ANULADA'].includes(entrada.resultado):entrada.resultado===resultadoFiltro);
-                        return casaValida&&resultadoValido;
+                        return casaValida&&resultadoValido&&filtroDataValido(entrada,tipo);
                     })
                 })).filter(grupo=>grupo.entradas.length);
                 paginas[tipo]=Math.min(paginas[tipo],Math.max(1,Math.ceil(grupos.length/10)));
@@ -1138,6 +1157,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     .filter((e) => (casaFiltro === 'TODAS' ? true : e.casaId === casaFiltro))
                     .filter((e) => (resFiltro === 'TODOS' ? true : resFiltro === 'REEMBOLSO' ? ['REEMBOLSO','ANULADA'].includes(e.resultado) : e.resultado === resFiltro))
                      .filter(e=>!['ARBITRAGEM','DUPLO_GREEN'].includes(e.categoria))
+                    .filter(e=>filtroDataValido(e,'avulsas'))
                     .sort((a, b) => (a.data < b.data ? 1 : -1));
 
                 document.getElementById('avisoLegado').textContent=ordenadas.some(e=>!e.categoria||e.categoria==='NAO_CLASSIFICADA')?'Atenção: registros históricos sem categoria confirmada são exibidos aqui para conferência, sem alterar os dados. Use Editar para classificá-los.':'';
@@ -1431,6 +1451,11 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             });
 
             // Filtros da Tabela
+            for(const tipo of ['avulsas','arbitragens','duplogreen']){
+                const p=document.getElementById('periodo-'+tipo),a=document.getElementById('inicio-'+tipo),b=document.getElementById('fim-'+tipo);
+                const atualizar=()=>{const custom=p.value==='custom',specific=p.value==='specific';document.getElementById('datas-'+tipo).style.display=custom||specific?'flex':'none';b.style.display=custom?'':'none';if((custom||specific)&&!a.value)a.value=dataLocalFiltro(new Date());if(custom&&!b.value)b.value=a.value;if(custom&&a.value&&b.value&&a.value>b.value)b.value=a.value;paginas[tipo]=1;tipo==='avulsas'?renderizarTabelaEntradas():renderizarArbitragens();};
+                p.addEventListener('change',atualizar);a.addEventListener('change',atualizar);b.addEventListener('change',atualizar);
+            }
             document.getElementById('filtroCasa').addEventListener('change',()=>{paginas.avulsas=1;renderizarTabelaEntradas()});
             document.getElementById('filtroResultado').addEventListener('change',()=>{paginas.avulsas=1;renderizarTabelaEntradas()});
             for(const id of ['filtroCasaArbitragem','filtroResultadoArbitragem','filtroCasaArbitragemDG','filtroResultadoArbitragemDG']){
