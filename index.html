@@ -999,9 +999,9 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             function resumoVisualArbitragem(entradas){
                 const total=Math.round(entradas.reduce((sum,e)=>sum+calcularPnlEntrada(e),0)*100)/100;
                 const aberta=entradas.some(e=>!e.resultado||e.resultado==='PENDENTE');
-                const greens=entradas.filter(e=>['GREEN','GREEN_PA'].includes(e.resultado)).length;
+                const greens=entradas.filter(e=>['GREEN','GREEN_PA','CASHOUT'].includes(e.resultado)&&calcularPnlEntrada(e)>0).length;
                 const nomes={2:'Duplo Green',3:'Triplo Green',4:'Quádruplo Green',5:'Quíntuplo Green'};
-                return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',sufixo:!aberta&&total>0&&nomes[greens]?' · '+nomes[greens]:''};
+                return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',sufixo:!aberta&&total>0&&greens>=2?' · '+Object.keys(nomes).filter(n=>Number(n)<=greens).map(n=>nomes[n]).join(' · '):''};
             }
 
             function dataLocalFiltro(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -1235,8 +1235,8 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         <td class="py-3 px-4 text-right font-bold ${pnl > 0 ? 'text-neonGreen' : pnl < 0 ? 'text-neonRed' : 'text-slate-300'}">
                             ${formatPnlBRL(pnl)}
                         </td>
-                        <td class="py-3 px-4 text-center">
-                            <button data-edit="${escapeHtml(item.id)}" class="btn-editar-entrada text-sky-300 px-2 py-1" title="Editar entrada"><i class="fa-solid fa-pen"></i></button>${isPending ? `<button data-final="${escapeHtml(item.id)}" class="btn-finalizar-entrada text-neonGreen px-2 py-1" title="Finalizar">Finalizar</button>` : ''}<button data-del="${escapeHtml(item.id)}" class="btn-excluir-entrada text-slate-400 hover:text-neonRed px-2 py-1 rounded transition" title="Excluir entrada">
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <button data-edit="${escapeHtml(item.id)}" class="btn-editar-entrada text-sky-300 px-2 py-1 rounded transition" title="Editar entrada"><i class="fa-solid fa-pen"></i></button>${isPending ? `<button data-final="${escapeHtml(item.id)}" class="btn-finalizar-entrada text-neonGreen px-2 py-1 rounded transition" title="Finalizar">Finalizar</button>` : ''}<button data-del="${escapeHtml(item.id)}" class="btn-excluir-entrada text-slate-400 hover:text-neonRed px-2 py-1 rounded transition" title="Excluir entrada">
                                 <i class="fa-solid fa-trash-can text-xs"></i>
                             </button>
                         </td>
