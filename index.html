@@ -299,7 +299,7 @@
     <aside id="drawer" class="fixed inset-y-0 left-0 z-50 w-72 bg-darkbg border-r border-emerald-500/40 p-5 shadow-2xl transition-transform duration-200 -translate-x-full overflow-y-auto">
       <div class="flex justify-between items-center mb-6"><strong class="text-neonGreen text-lg">☰ ARBITBET</strong><button id="closeDrawer" aria-label="Fechar menu" class="text-white text-xl">✕</button></div>
       <nav class="flex flex-col gap-3 text-sm"><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">VISÃO GERAL</div><a data-nav="sec-resumo" href="#sec-resumo" title="Painel Geral" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-chart-line w-4"></i><span class="">Painel Geral</span></a><a data-nav="sec-casas" href="#sec-casas" title="Minhas contas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-wallet w-4"></i><span class="">Minhas contas</span></a><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">REGISTROS</div><a data-nav="sec-calculadoras" href="#sec-calculadoras" title="Calculadoras" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-calculator w-4"></i><span class="">Calculadoras</span></a><a data-nav="sec-entradas" href="#sec-entradas" title="Entradas diversas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-list-ul w-4"></i><span class="">Entradas diversas</span></a><a data-nav="sec-arbitragens" href="#sec-arbitragens" title="Arbitragens" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-arrow-right-arrow-left w-4"></i><span class="">Arbitragens</span></a><a data-nav="sec-duplogreen" href="#sec-duplogreen" title="Duplo Green" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-check-double w-4"></i><span class="">Duplo Green</span></a></nav>
-      <div class="mt-7 border-t border-darkborder pt-5 space-y-3 text-xs text-slate-300"><p><strong>Sobre:</strong> Arbitbet — controle pessoal de apostas e arbitragem.</p><p><strong>Resultados:</strong> pendente, GREEN, RED, REEMBOLSO e CASHOUT.</p><p><strong>Dados:</strong> armazenados neste navegador. Faça backups frequentes.</p><p><strong>Segurança:</strong> senha local não substitui login seguro em servidor.</p></div>
+      <div class="mt-7 border-t border-darkborder pt-5 space-y-3 text-xs text-slate-300"><p><strong>Sobre:</strong> Arbitbet — controle pessoal de apostas e arbitragem.</p><p><strong>Resultados:</strong> pendente, GREEN, GREEN PA, MEIO GREEN, RED, MEIO RED, REEMBOLSO e CASHOUT.</p><p><strong>Dados:</strong> armazenados neste navegador. Faça backups frequentes.</p><p><strong>Segurança:</strong> senha local não substitui login seguro em servidor.</p></div>
     </aside>
     <!-- Layout Principal -->
     <div class="flex-1 flex flex-col md:flex-row">
@@ -498,7 +498,7 @@
                         </select>
                         <select id="filtroResultadoArbitragem" aria-label="Resultado da arbitragem" class="bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen">
                             <option value="TODOS">Todos</option>
-                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
+                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
                         </select><select id="periodo-arbitragens" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-arbitragens" class="datas-operacoes" style="display:none"><input type="date" id="inicio-arbitragens" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-arbitragens" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div></div>
 </div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumo" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragem" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de arbitragens">
@@ -528,7 +528,7 @@
                         </select>
                         <select id="filtroResultadoArbitragemDG" aria-label="Resultado da arbitragem" class="bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen">
                             <option value="TODOS">Todos</option>
-                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
+                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
                         </select><select id="periodo-duplogreen" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-duplogreen" class="datas-operacoes" style="display:none"><input type="date" id="inicio-duplogreen" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-duplogreen" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div></div>
 </div><div class="flex items-center justify-between gap-2 mb-3"><div id="arbitragemResumoDG" class="text-sm text-amber-300"></div><button type="button" id="toggleArbitragemDG" class="px-3 py-1 rounded-lg border border-emerald-500/40 text-xs text-sky-300 disabled:opacity-30">Expandir todas</button></div><div class="overflow-auto max-h-[65vh] rounded-xl border border-darkborder" tabindex="0" role="region" aria-label="Tabela de duplo green">
@@ -565,7 +565,7 @@
                         </select>
                         <select id="filtroResultado" aria-label="Resultado da entrada" class="bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen">
                             <option value="TODOS">Todos</option>
-                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option>
+                            <option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option>
                             <option value="RED">RED</option><option value="PENDENTE">Pendentes</option><option value="REEMBOLSO">Reembolso</option><option value="CASHOUT">Cashouts</option>
                         </select><select id="periodo-avulsas" aria-label="Período" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><option value="all">Todas as datas</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option><option value="previous">Mês anterior</option><option value="specific">Data específica</option><option value="custom">Personalizado</option></select><div id="datas-avulsas" class="datas-operacoes" style="display:none"><input type="date" id="inicio-avulsas" aria-label="Data inicial ou específica" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"><input type="date" id="fim-avulsas" aria-label="Data final" class="bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-neonGreen"></div>
                     </div>
@@ -636,12 +636,12 @@
                         <label class="block text-xs text-slate-400 mb-1">Stake (R$)</label>
                         <input id="entradaStake" type="number" step="0.01" min="0.01" value="150.00" required class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white focus:outline-none focus:border-neonGreen" />
                     </div>
-                    <div><label class="block text-xs text-slate-400 mb-1">Resultado</label><select id="entradaResultado" class="w-full bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-sm text-white"><option value="PENDENTE">PENDENTE</option><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="RED">RED</option><option value="CASHOUT">CASHOUT</option><option value="REEMBOLSO">REEMBOLSO</option></select></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Resultado</label><select id="entradaResultado" class="w-full bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-sm text-white"><option value="PENDENTE">PENDENTE</option><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option><option value="RED">RED</option><option value="CASHOUT">CASHOUT</option><option value="REEMBOLSO">REEMBOLSO</option></select></div>
                 </div>
 
-                <div id="entradaRetornoWrap" class="hidden"><label class="block text-xs text-slate-400 mb-1">Valor total recebido (R$) — GREEN / GREEN PA / CASHOUT</label><input id="entradaRetorno" type="number" min="0" step="0.01" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white" placeholder="Ex.: 38.75" /></div>
+                <div id="entradaRetornoWrap" class="hidden"><label class="block text-xs text-slate-400 mb-1">Valor total recebido (R$)</label><input id="entradaRetorno" type="number" min="0" step="0.01" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white" placeholder="Ex.: 38.75" /></div>
                 <div class="bg-voidbg border border-darkborder rounded-xl p-3 flex items-center justify-between">
-                    <span class="text-xs text-slate-400">Lucro potencial se GREEN:</span>
+                    <span class="text-xs text-slate-400" id="previewLabelEntrada">Lucro potencial se GREEN:</span>
                     <span id="previewPnlEntrada" class="text-sm font-bold mono text-neonGreen">+R$ 142,50</span>
                 </div>
 
@@ -698,7 +698,7 @@
         </div>
     </div>
 
-<div id="modalLiquidar" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4"><div class="neon-card rounded-2xl w-full max-w-md p-5 space-y-4"><div class="flex justify-between"><h3 class="font-bold text-white">Finalizar entrada</h3><button id="fecharLiquidar" class="text-white">✕</button></div><p id="liquidarDescricao" class="text-xs text-slate-300"></p><form id="formLiquidar" class="space-y-4"><input type="hidden" id="liquidarId"><label class="block text-xs text-slate-300">Situação<select id="liquidarResultado" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="RED">RED</option><option value="REEMBOLSO">REEMBOLSO (stake devolvida)</option><option value="CASHOUT">CASHOUT</option></select></label><label id="liquidarRetornoWrap" class="hidden text-xs text-slate-300">Retorno total efetivamente recebido (R$)<input type="number" min="0" step="0.01" id="liquidarRetorno" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"></label><p id="liquidarPreview" class="mono text-neonGreen text-sm"></p><button type="submit" class="neon-btn rounded-xl px-4 py-3 w-full">Confirmar resultado</button></form></div></div>
+<div id="modalLiquidar" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4"><div class="neon-card rounded-2xl w-full max-w-md p-5 space-y-4"><div class="flex justify-between"><h3 class="font-bold text-white">Finalizar entrada</h3><button id="fecharLiquidar" class="text-white">✕</button></div><p id="liquidarDescricao" class="text-xs text-slate-300"></p><form id="formLiquidar" class="space-y-4"><input type="hidden" id="liquidarId"><label class="block text-xs text-slate-300">Situação<select id="liquidarResultado" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option><option value="RED">RED</option><option value="REEMBOLSO">REEMBOLSO (stake devolvida)</option><option value="CASHOUT">CASHOUT</option></select></label><label id="liquidarRetornoWrap" class="hidden text-xs text-slate-300">Retorno total efetivamente recebido (R$)<input type="number" min="0" step="0.01" id="liquidarRetorno" class="w-full mt-1 bg-voidbg text-white border border-darkborder rounded-xl p-3"></label><p id="liquidarPreview" class="mono text-neonGreen text-sm"></p><button type="submit" class="neon-btn rounded-xl px-4 py-3 w-full">Confirmar resultado</button></form></div></div>
     <script>
         (function () {
             const STORAGE_KEY = 'arbitbet_terminal_v3_conferencia';
@@ -802,10 +802,27 @@
                 if (entrada.freebet) return 0;
                 return entrada.tipoAposta==='LAY' ? Math.round(entrada.stake*(entrada.odd-1)*100)/100 : Number(entrada.stake)||0;
             }
+            const resultadosParciais = ['MEIO_GREEN', 'MEIO_RED'];
+            const resultadosComRetornoObrigatorio = ['GREEN_PA', 'CASHOUT', ...resultadosParciais];
+            const resultadosComRetorno = ['GREEN', ...resultadosComRetornoObrigatorio];
+
+            function retornoParcialPrevisto(entrada) {
+                const capital = capitalEntrada(entrada);
+                const capitalEmCentavos = Math.round(capital * 100);
+                if (entrada.resultado === 'MEIO_RED') return Math.round(capitalEmCentavos / 2) / 100;
+                const lucroIntegral = entrada.stake * (entrada.tipoAposta === 'LAY' ? 1 : entrada.odd - 1)
+                    * (1 - (entrada.comissao || 0));
+                const retornoEmCentavos = capitalEmCentavos + lucroIntegral * 50;
+                return Math.round(retornoEmCentavos * (1 + Number.EPSILON)) / 100;
+            }
+
             function calcularPnlEntrada(entrada) {
                 const odd = Number(entrada.odd) || 1;
                 const stake = capitalEntrada(entrada);
                 if (['PENDENTE','ANULADA','REEMBOLSO'].includes(entrada.resultado)) return 0;
+                if (resultadosParciais.includes(entrada.resultado)) {
+                    return Number((Number(entrada.retornoRecebido ?? retornoParcialPrevisto(entrada)) - stake).toFixed(2));
+                }
                 if (entrada.resultado === 'CASHOUT') return Number((Number(entrada.retornoRecebido||0)-stake).toFixed(2));
                 if (['GREEN','GREEN_PA'].includes(entrada.resultado)) {
                     if (entrada.tipoAposta==='LAY' && entrada.retornoRecebido==null) return Math.round(entrada.stake*(1-(entrada.comissao||0))*100)/100;
@@ -1048,7 +1065,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const total=Math.round(entradas.reduce((sum,e)=>sum+calcularPnlEntrada(e),0)*100)/100;
                 const aberta=entradas.some(e=>!e.resultado||e.resultado==='PENDENTE');
                 const greens=entradas.filter(e=>e.resultado==='GREEN'||e.resultado==='GREEN_PA'||
-                    (e.resultado==='CASHOUT'&&calcularPnlEntrada(e)>0)).length;
+                    (['CASHOUT','MEIO_GREEN'].includes(e.resultado)&&calcularPnlEntrada(e)>0)).length;
                 const nomes={2:'Duplo Green',3:'Triplo Green',4:'Quádruplo Green',5:'Quíntuplo Green'};
                 return {total,cor:aberta?'text-neonAmber':total>0?'text-neonGreen':total<0?'text-neonRed':'text-slate-300',rotulos:Object.keys(nomes).filter(n=>Number(n)<=greens).map(n=>nomes[n])};
             }
@@ -1202,7 +1219,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         }
                         cell(row,entrada.odd==null?'—':Number(entrada.odd).toFixed(4),'text-right');
                         cell(row,formatBRL(entrada.stake),'whitespace-nowrap text-right');
-                        const statusStyle=resultado==='PENDENTE'?'status-pending':resultado==='CASHOUT'?'status-cashout':['GREEN','GREEN_PA'].includes(resultado)?'status-green':resultado==='RED'?'status-red':'';
+                        const statusStyle=resultado==='PENDENTE'?'status-pending':resultado==='CASHOUT'?'status-cashout':['GREEN','GREEN_PA','MEIO_GREEN'].includes(resultado)?'status-green':['RED','MEIO_RED'].includes(resultado)?'status-red':'';
                         const badge=document.createElement('span');
                         badge.className='arb-status rounded-full font-bold tracking-wide '+statusStyle;
                         badge.textContent=resultado.replace('_',' ');
@@ -1273,7 +1290,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 visiveis.forEach((item) => {
                     const casa = obterCasaPorId(item.casaId);
                     const pnl = calcularPnlEntrada(item);
-                    const isGreen = item.resultado === 'GREEN';
+                    const isGreen = ['GREEN','MEIO_GREEN'].includes(item.resultado);
                     const isPending = item.resultado === 'PENDENTE';
 
                     const tr = document.createElement('tr');
@@ -1293,7 +1310,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         <td class="py-3 px-4 text-right text-slate-200">${formatBRL(item.stake)}</td>
                         <td class="py-3 px-4 text-center">
                             <span class="arb-status rounded-full font-bold tracking-wide ${isPending ? 'status-pending' : item.resultado === 'CASHOUT' ? 'status-cashout' : isGreen ? 'status-green' : 'status-red'}">
-                                ${escapeHtml(item.resultado)}
+                                ${escapeHtml(item.resultado).replace(/MEIO_(GREEN|RED)/, 'MEIO $1')}
                             </span>
                         </td>
                         <td class="py-3 px-4 text-right font-bold ${pnl > 0 ? 'text-neonGreen' : pnl < 0 ? 'text-neonRed' : 'text-slate-300'}">
@@ -1310,7 +1327,10 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     corpo.appendChild(tr);
                 });
 
-                document.querySelectorAll('.btn-finalizar-entrada').forEach(btn=>btn.addEventListener('click',()=>{const e=estado.entradas.find(x=>x.id===btn.dataset.final);if(!e)return;document.getElementById('liquidarId').value=e.id;document.getElementById('liquidarDescricao').textContent=e.mercado+' — '+obterCasaPorId(e.casaId).nome+' — Stake '+formatBRL(e.stake);document.getElementById('liquidarResultado').value='GREEN';document.getElementById('liquidarRetorno').value='';atualizarLiquidacao();abrirModal('modalLiquidar');}));
+                document.querySelectorAll('.btn-finalizar-entrada').forEach(btn=>btn.addEventListener('click',()=>{
+                    const entrada=estado.entradas.find(e=>e.id===btn.dataset.final);
+                    if(entrada)abrirLiquidacao(entrada);
+                }));
                 document.querySelectorAll('.btn-editar-entrada').forEach(btn=>btn.addEventListener('click',()=>{const e=estado.entradas.find(x=>x.id===btn.dataset.edit);if(e)editarEntrada(e);}));
                 document.querySelectorAll('.btn-excluir-entrada').forEach((btn) => {
                     btn.addEventListener('click', async () => {
@@ -1467,23 +1487,64 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             const graphCard=document.getElementById('sec-grafico');
             for(const event of ['pointerenter','pointerleave','pointerdown','pointerup','pointercancel'])graphCard.addEventListener(event,()=>requestAnimationFrame(renderizarGrafico));
 
-                        function atualizarCamposResultadoEntrada() {
+            function atualizarCamposResultadoEntrada() {
                 const gratis=document.getElementById('entradaCategoria').value==='RODADAS_GRATIS';
                 const odd=document.getElementById('entradaOdd'),stake=document.getElementById('entradaStake'),res=document.getElementById('entradaResultado');
                 for(const campo of [odd,stake]){campo.disabled=gratis;campo.required=!gratis;}
                 res.disabled=gratis;if(gratis)res.value='GREEN';
                 const resultado=res.value;
-                const exibir=['GREEN','GREEN_PA','CASHOUT'].includes(resultado);
+                const exibir=resultadosComRetorno.includes(resultado);
                 document.getElementById('entradaRetornoWrap').classList.toggle('hidden',!exibir);
                 document.getElementById('entradaRetorno').required=exibir;
             }
-            document.getElementById('entradaResultado').addEventListener('change',atualizarCamposResultadoEntrada);
-            document.getElementById('entradaCategoria').addEventListener('change',()=>{atualizarCamposResultadoEntrada();atualizarPreviewEntrada();});
-            document.getElementById('entradaRetorno').addEventListener('input',atualizarPreviewEntrada);
+            let resultadoAnteriorEntrada;
+            let usarRetornoPrevistoEntrada;
+            function inicializarRetornoEntrada() {
+                resultadoAnteriorEntrada = document.getElementById('entradaResultado').value;
+                usarRetornoPrevistoEntrada = document.getElementById('entradaRetorno').value === '';
+                atualizarCamposResultadoEntrada();
+                atualizarPreviewEntrada();
+            }
+
+            function alterarResultadoEntrada() {
+                atualizarCamposResultadoEntrada();
+                const resultado = document.getElementById('entradaResultado').value;
+                if (resultado !== resultadoAnteriorEntrada &&
+                    [resultado, resultadoAnteriorEntrada].some(r => resultadosParciais.includes(r))) {
+                    document.getElementById('entradaRetorno').value = '';
+                    usarRetornoPrevistoEntrada = true;
+                }
+                resultadoAnteriorEntrada = resultado;
+                atualizarPreviewEntrada();
+            }
+
+            document.getElementById('entradaResultado').addEventListener('change', alterarResultadoEntrada);
+            document.getElementById('entradaCategoria').addEventListener('change', alterarResultadoEntrada);
+            document.getElementById('entradaRetorno').addEventListener('input', () => {
+                usarRetornoPrevistoEntrada = false;
+                atualizarPreviewEntrada();
+            });
             function atualizarPreviewEntrada() {
-                const odd=Number(document.getElementById('entradaOdd').value)||1;
-                const stake=Number(document.getElementById('entradaStake').value)||0;
-                const el=document.getElementById('previewPnlEntrada');el.textContent=formatPnlBRL(document.getElementById('entradaCategoria').value==='RODADAS_GRATIS'?Number(document.getElementById('entradaRetorno').value)||0:stake*(odd-1));el.className='text-sm font-bold mono text-neonGreen';
+                const odd = Number(document.getElementById('entradaOdd').value) || 1;
+                const stake = Number(document.getElementById('entradaStake').value) || 0;
+                const resultado = document.getElementById('entradaResultado').value;
+                const parcial = resultadosParciais.includes(resultado);
+                const retorno = document.getElementById('entradaRetorno');
+                const gratis = document.getElementById('entradaCategoria').value === 'RODADAS_GRATIS';
+                let pnl = gratis ? Number(retorno.value) || 0 : stake * (odd - 1);
+                if (parcial) {
+                    const id = document.getElementById('entradaEditId').value;
+                    const anterior = estado.entradas.find(e => e.id === id);
+                    const oddContratada = anterior?.odd != null && odd === Number(Number(anterior.odd).toFixed(4))
+                        ? anterior.odd : odd;
+                    const entrada = {...anterior, odd: oddContratada, stake, resultado};
+                    if (usarRetornoPrevistoEntrada) retorno.value = retornoParcialPrevisto(entrada).toFixed(2);
+                    pnl = calcularPnlEntrada({...entrada, retornoRecebido: retorno.value === '' ? undefined : Number(retorno.value)});
+                }
+                document.getElementById('previewLabelEntrada').textContent = parcial ? 'Resultado líquido:' : 'Lucro potencial se GREEN:';
+                const el = document.getElementById('previewPnlEntrada');
+                el.textContent = formatPnlBRL(pnl);
+                el.className = 'text-sm font-bold mono ' + (parcial && pnl < 0 ? 'text-neonRed' : 'text-neonGreen');
             }
 
             function abrirModal(id) {
@@ -1571,8 +1632,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('entradaOdd').value = '1.95';
                 document.getElementById('entradaStake').value = '150.00';
                 document.getElementById('entradaEditId').value = '';document.getElementById('entradaCategoria').value='AVULSA';
-                document.getElementById('tituloEntrada').textContent='Registrar Nova Entrada';document.getElementById('entradaResultado').value='PENDENTE';document.getElementById('entradaRetorno').value='';atualizarCamposResultadoEntrada();
-                atualizarPreviewEntrada();
+                document.getElementById('tituloEntrada').textContent='Registrar Nova Entrada';document.getElementById('entradaResultado').value='PENDENTE';document.getElementById('entradaRetorno').value='';inicializarRetornoEntrada();
                 abrirModal('modalEntrada');
             });
 
@@ -1591,8 +1651,8 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const gratis=document.getElementById('entradaCategoria').value==='RODADAS_GRATIS';const stakeEscolhida=gratis?0:Number(document.getElementById('entradaStake').value);
                 const resultadoEscolhido=document.getElementById('entradaResultado').value;
                 const retornoCampo=document.getElementById('entradaRetorno').value;
-                const retornoEscolhido=['GREEN','GREEN_PA','CASHOUT'].includes(resultadoEscolhido)?Number(retornoCampo):undefined;
-                if(['GREEN','GREEN_PA','CASHOUT'].includes(resultadoEscolhido) && (retornoCampo==='' || !Number.isFinite(retornoEscolhido) || retornoEscolhido<0)){alert('Informe o valor total recebido.');return;}
+                const retornoEscolhido=resultadosComRetorno.includes(resultadoEscolhido)?Number(retornoCampo):undefined;
+                if(resultadosComRetorno.includes(resultadoEscolhido) && (retornoCampo==='' || !Number.isFinite(retornoEscolhido) || retornoEscolhido<0)){alert('Informe o valor total recebido.');return;}
                 const anterior=estado.entradas.find(x=>x.id===editId);
                 const oddDigitada = Number(document.getElementById('entradaOdd').value);
                 const oddOriginalExibida = anterior?.odd==null?null:Number(Number(anterior.odd).toFixed(4));
@@ -1717,7 +1777,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     const validoId=id=>typeof id==='string'&&id.length>0&&id.length<150;
                     const validaData=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}/.test(d);
                     if(!importado.casas.every(c=>objeto(c)&&validoId(c.id)&&typeof c.nome==='string'&&typeof c.conta==='string'&&validoNumero(Number(c.bancaInicial??0))))throw Error('Dados de casas inválidos.');
-                    if(!importado.entradas.every(e=>objeto(e)&&validoId(e.id)&&ids.has(e.casaId)&&validaData(e.data)&&typeof e.mercado==='string'&&validoNumero(e.stake)&&(e.categoria==='RODADAS_GRATIS'?e.stake===0&&e.resultado==='GREEN'&&validoNumero(e.retornoRecebido):Number.isFinite(e.odd)&&e.odd>0)&&['PENDENTE','GREEN','GREEN_PA','RED','CASHOUT','REEMBOLSO','ANULADA'].includes(e.resultado)&&(!['GREEN_PA','CASHOUT'].includes(e.resultado)||validoNumero(e.retornoRecebido))&&(e.retornoRecebido===undefined||validoNumero(e.retornoRecebido))))throw Error('Apostas inválidas ou associadas a casas inexistentes.');
+                    if(!importado.entradas.every(e=>objeto(e)&&validoId(e.id)&&ids.has(e.casaId)&&validaData(e.data)&&typeof e.mercado==='string'&&validoNumero(e.stake)&&(e.categoria==='RODADAS_GRATIS'?e.stake===0&&e.resultado==='GREEN'&&validoNumero(e.retornoRecebido):Number.isFinite(e.odd)&&e.odd>0)&&[...resultadosComRetorno,'PENDENTE','RED','REEMBOLSO','ANULADA'].includes(e.resultado)&&(!resultadosComRetornoObrigatorio.includes(e.resultado)||validoNumero(e.retornoRecebido))&&(e.retornoRecebido===undefined||validoNumero(e.retornoRecebido))))throw Error('Apostas inválidas ou associadas a casas inexistentes.');
                     if(!importado.movimentacoes.every(m=>objeto(m)&&validoId(m.id)&&ids.has(m.casaId)&&validaData(m.data)&&['DEPOSITO','SAQUE','RODADAS_GRATIS'].includes(m.tipo)&&validoNumero(m.valor)))throw Error('Movimentações inválidas.');
                     const totalDep=importado.movimentacoes.filter(m=>m.tipo==='DEPOSITO').reduce((a,m)=>a+m.valor,0);
                     const aviso='Backup validado: '+importado.casas.length+' casas, '+importado.entradas.length+' apostas e '+importado.movimentacoes.length+' movimentações. Depósitos: '+formatBRL(totalDep)+'.\\n\\nATENÇÃO: esta ação SUBSTITUI os dados deste navegador (não soma nem mescla). Um backup automático dos dados atuais será baixado antes. Deseja continuar?';
@@ -1753,20 +1813,25 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             }
             menuToggle.onclick=()=>{if(window.matchMedia('(min-width: 768px)').matches)setSidebarExpanded(!sidebarExpanded);else toggleDrawer(true)};document.getElementById('closeDrawer').onclick=()=>toggleDrawer(false);backdrop.onclick=()=>toggleDrawer(false);document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();navegarSecao(a.dataset.nav);toggleDrawer(false)}));navegarSecao(location.hash.slice(1)||'sec-resumo');
             function editarEntrada(e) {
-                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';atualizarCamposResultadoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';atualizarPreviewEntrada();abrirModal('modalEntrada');
+                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';inicializarRetornoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';abrirModal('modalEntrada');
             }
+            let resultadoAnteriorLiquidacao;
             function abrirLiquidacao(e) {
                 document.getElementById('liquidarId').value=e.id;
                 document.getElementById('liquidarDescricao').textContent=e.mercado+' — '+obterCasaPorId(e.casaId).nome+' — Stake '+formatBRL(e.stake);
                 document.getElementById('liquidarResultado').value=e.resultado==='PENDENTE'?'GREEN':e.resultado;
                 document.getElementById('liquidarRetorno').value=e.retornoRecebido??'';
+                resultadoAnteriorLiquidacao = document.getElementById('liquidarResultado').value;
+                if (resultadosParciais.includes(resultadoAnteriorLiquidacao) && e.retornoRecebido == null) {
+                    document.getElementById('liquidarRetorno').value = retornoParcialPrevisto(e).toFixed(2);
+                }
                 atualizarLiquidacao();
                 abrirModal('modalLiquidar');
             }
             function liquidacaoAtual(e) {
                 const resultado=document.getElementById('liquidarResultado').value;
                 const raw=document.getElementById('liquidarRetorno').value;
-                const aceitaRetorno=['GREEN','GREEN_PA','CASHOUT'].includes(resultado);
+                const aceitaRetorno=resultadosComRetorno.includes(resultado);
                 const retornoRecebido=aceitaRetorno&&raw!==''?Number(raw):undefined;
                 return {...e,resultado,retornoRecebido,finalizadaEm:e.finalizadaEm||dataLocal()};
             }
@@ -1774,10 +1839,27 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const e=estado.entradas.find(x=>x.id===document.getElementById('liquidarId').value);
                 if(!e)return;
                 const next=liquidacaoAtual(e);
-                document.getElementById('liquidarRetornoWrap').classList.toggle('hidden',!['GREEN','GREEN_PA','CASHOUT'].includes(next.resultado));
-                document.getElementById('liquidarPreview').textContent='Resultado líquido: '+formatPnlBRL(calcularPnlEntrada(next));
+                document.getElementById('liquidarRetornoWrap').classList.toggle('hidden',!resultadosComRetorno.includes(next.resultado));
+                document.getElementById('liquidarRetorno').required = resultadosComRetornoObrigatorio.includes(next.resultado);
+                const pnl = calcularPnlEntrada(next);
+                const preview = document.getElementById('liquidarPreview');
+                preview.textContent = 'Resultado líquido: ' + formatPnlBRL(pnl);
+                preview.classList.toggle('text-neonGreen', pnl >= 0);
+                preview.classList.toggle('text-neonRed', pnl < 0);
             }
-            document.getElementById('liquidarResultado').onchange=atualizarLiquidacao;
+            document.getElementById('liquidarResultado').onchange = event => {
+                const resultado = event.target.value;
+                const entrada = estado.entradas.find(e => e.id === document.getElementById('liquidarId').value);
+                if (!entrada) return;
+                const retorno = document.getElementById('liquidarRetorno');
+                if (resultadosParciais.includes(resultado)) {
+                    retorno.value = retornoParcialPrevisto({...entrada, resultado}).toFixed(2);
+                } else if (resultadosParciais.includes(resultadoAnteriorLiquidacao)) {
+                    retorno.value = '';
+                }
+                resultadoAnteriorLiquidacao = resultado;
+                atualizarLiquidacao();
+            };
             document.getElementById('liquidarRetorno').oninput=atualizarLiquidacao;
             document.getElementById('fecharLiquidar').onclick=()=>fecharModal('modalLiquidar');
             document.getElementById('formLiquidar').onsubmit=ev=>{
@@ -1785,7 +1867,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const index=estado.entradas.findIndex(x=>x.id===document.getElementById('liquidarId').value);
                 if(index<0)return;
                 const next=liquidacaoAtual(estado.entradas[index]);
-                if(['GREEN_PA','CASHOUT'].includes(next.resultado)&&next.retornoRecebido===undefined){alert('Informe o valor efetivamente recebido.');return;}
+                if(resultadosComRetornoObrigatorio.includes(next.resultado)&&next.retornoRecebido===undefined){alert('Informe o valor efetivamente recebido.');return;}
                 if(next.retornoRecebido!==undefined&&(!Number.isFinite(next.retornoRecebido)||next.retornoRecebido<0)){alert('Informe um retorno válido.');return;}
                 estado.entradas[index]=next;
                 salvarEstado();renderizarTudo();fecharModal('modalLiquidar');mostrarFeedback('Resultado registrado e indicadores atualizados.');
