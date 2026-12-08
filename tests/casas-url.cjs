@@ -1,5 +1,6 @@
 // Execute com Playwright instalado. CHROMIUM_PATH e TAILWIND_PATH são opcionais.
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -7,6 +8,69 @@ const { chromium } = require('playwright');
 const baseUrl = 'http://127.0.0.1:39112/';
 const casaAntiga = { id: 'antiga', nome: 'Granawin', conta: 'Titular legado', bancaInicial: 0 };
 const backupAntigo = { casas: [casaAntiga], entradas: [], movimentacoes: [] };
+
+// Dimensões e SHA-256 calculados a partir dos quatro PNGs originais do ZIP.
+const logos = [
+    ['Bingo em casa', 86, 73, 'f1e2ba54dbe1eec0af3fc37ab9eedf1063c6874e521d2e04c5fd00052394b700'],
+    ['Gurubets', 330, 81, 'aaf4e1b04b121f6262b4763483d58cd8edfcea595a59122f7688ff501b2909ea'],
+    ['Sorte Ganha', 218, 66, '1a67a49758b1e4e3592739a69b3c95a6ad110b2b3fbf0c87abb3b335085d3c5a'],
+    ['Vemdebet', 147, 70, 'cf13751ce405bc402ee9cb6e2be5f594c16b7e60dbc7cd1f7c4d0c3dedfc5a93']
+];
+
+async function testarLogos(page, url) {
+    const casas = logos.flatMap(([nome], indice) => [
+        { id: `logo-${indice}-com-url`, nome, conta: `Conta ${indice} com URL`, bancaInicial: 0, url },
+        { id: `logo-${indice}-sem-url`, nome, conta: `Conta ${indice} sem URL`, bancaInicial: 0 }
+    ]);
+    await page.evaluate(estado => window.arbitbetCloudBridge.replace(estado),
+        { casas, entradas: [], movimentacoes: [] });
+
+    for (const largura of [320, 360, 1024]) {
+        await page.setViewportSize({ width: largura, height: 800 });
+        for (const modo of ['cards', 'lista']) {
+            await page.locator(`[data-casas-modo="${modo}"]`).evaluate(el => el.click());
+            for (const [indice, [nome, larguraPng, alturaPng, hash]] of logos.entries()) {
+                for (const temUrl of [true, false]) {
+                    const conta = `Conta ${indice} ${temUrl ? 'com' : 'sem'} URL`;
+                    const card = page.locator('#listaCasas > div').filter({ hasText: conta });
+                    assert.equal(await card.getByText(nome, { exact: !temUrl }).count(), 1);
+                    assert.equal(await card.locator('a').count(), Number(temUrl));
+                    const marca = await card.evaluate(async el => {
+                        const camada = getComputedStyle(el, '::before');
+                        const url = camada.backgroundImage.match(/^url\("(data:image\/png;base64,[^"]+)"\)$/)?.[1];
+                        if (!url) return null;
+                        const imagem = new Image();
+                        imagem.src = url;
+                        await imagem.decode();
+                        return {
+                            dados: url.split(',')[1],
+                            dimensoes: [imagem.naturalWidth, imagem.naturalHeight],
+                            tamanho: camada.backgroundSize,
+                            mascara: camada.maskImage,
+                            opacidade: Number(camada.opacity),
+                            corte: getComputedStyle(el).overflow,
+                            raio: getComputedStyle(el).borderRadius
+                        };
+                    });
+                    if (modo === 'lista') {
+                        assert.equal(marca, null);
+                        assert.equal(await card.evaluate(el => el.classList.contains('casa-com-logo')), false);
+                    } else {
+                        assert.ok(marca, nome);
+                        assert.equal(createHash('sha256').update(Buffer.from(marca.dados, 'base64')).digest('hex'), hash);
+                        assert.deepEqual(marca.dimensoes, [larguraPng, alturaPng]);
+                        assert.equal(marca.tamanho, 'contain');
+                        assert.match(marca.mascara, /linear-gradient/);
+                        assert.equal(marca.opacidade, 0.2);
+                        assert.equal(marca.corte, 'hidden');
+                        if (process.env.TAILWIND_PATH) assert.ok(parseFloat(marca.raio) > 0);
+                    }
+                }
+            }
+        }
+    }
+    console.log('OK quatro PNGs originais, marcas-d’água responsivas em Cards e ausência de logos em Lista');
+}
 
 async function testar() {
     const html = await readFile(path.join(__dirname, '../index.html'), 'utf8');
@@ -186,6 +250,7 @@ async function testar() {
         assert.equal(await cartao('Titular sem URL').locator('a').count(), 0);
         await campo('ordenacaoCasas').selectOption('alfabetica');
         assert.match(await page.locator('#listaCasas > div').first().textContent(), /Alfa sem URL/);
+        await testarLogos(page, urlPersonalizada);
         assert.deepEqual(erros, []);
         console.log('OK remoção persistente, exportação, restauração atual e legada e bloqueio de link inseguro importado');
     } finally {
