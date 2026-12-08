@@ -175,6 +175,18 @@ async function testar() {
                         await cartao('Titular legado').getByText('Granawin', { exact: true }).evaluate(el => getComputedStyle(el).color));
                     if (visual === 'cards') {
                         assert.equal(await novo.evaluate(el => getComputedStyle(el, '::before').opacity), '0.2');
+                    } else {
+                        const pnl = novo.getByText('P&L', { exact: true });
+                        const alinhamento = await pnl.evaluate(rotulo => {
+                            const coluna = rotulo.parentElement;
+                            const valor = rotulo.nextElementSibling;
+                            return {
+                                texto: getComputedStyle(rotulo).textAlign,
+                                distancia: coluna.getBoundingClientRect().right - valor.getBoundingClientRect().right
+                            };
+                        });
+                        assert.equal(alinhamento.texto, 'right');
+                        assert.ok(Math.abs(alinhamento.distancia) < 1);
                     }
                 }
             }
