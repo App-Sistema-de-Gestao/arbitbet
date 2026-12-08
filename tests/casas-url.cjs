@@ -20,7 +20,7 @@ const logos = [
 async function testarLogos(page, url) {
     const casas = logos.flatMap(([nome], indice) => [
         { id: `logo-${indice}-com-url`, nome, conta: `Conta ${indice} com URL`, bancaInicial: 0, url },
-        { id: `logo-${indice}-sem-url`, nome, conta: `Conta ${indice} sem URL`, bancaInicial: 0 }
+        { id: `logo-${indice}-sem-url`, nome, conta: `Conta ${indice} sem URL`, bancaInicial: 0, url: '' }
     ]);
     await page.evaluate(estado => window.arbitbetCloudBridge.replace(estado),
         { casas, entradas: [], movimentacoes: [] });
@@ -72,6 +72,18 @@ async function testarLogos(page, url) {
     console.log('OK quatro PNGs originais, marcas-d’água responsivas em Cards e ausência de logos em Lista');
 }
 
+const enderecosLegados = [
+    ['BETBOA', 'https://betboa.net/'],
+    ['Tr4partners', 'https://tr4partners.com/'],
+    ['Chute da Sorte', 'https://br-chutedasorte.win/'],
+    ['1Win', 'https://1win.com/pt/betting'],
+    ['Bingo em casa', 'https://www.bingoemcasa18.com/pt-BR'],
+    ['Partiu Bet', 'https://partiubet.io/pt-BR'],
+    ['Vemdebet', 'https://vemdebet.co/'],
+    ['Gurubets', 'https://www.gurubets.live/'],
+    ['Sorte Ganha', 'https://sorteganha.io/pt-BR']
+];
+
 async function testar() {
     const html = await readFile(path.join(__dirname, '../index.html'), 'utf8');
     const tailwind = process.env.TAILWIND_PATH
@@ -86,7 +98,7 @@ async function testar() {
             if (url === 'https://cdn.tailwindcss.com/') {
                 return route.fulfill({ contentType: 'text/javascript', body: tailwind });
             }
-            if (url.startsWith('https://example.test/')) {
+            if (url.startsWith('https://example.test/') || url === 'https://betboa.net/') {
                 return route.fulfill({ contentType: 'text/html', body: '<title>Site simulado</title>' });
             }
             return route.abort();
@@ -163,6 +175,18 @@ async function testar() {
                         await cartao('Titular legado').getByText('Granawin', { exact: true }).evaluate(el => getComputedStyle(el).color));
                     if (visual === 'cards') {
                         assert.equal(await novo.evaluate(el => getComputedStyle(el, '::before').opacity), '0.2');
+                    } else {
+                        const pnl = novo.getByText('P&L', { exact: true });
+                        const alinhamento = await pnl.evaluate(rotulo => {
+                            const coluna = rotulo.parentElement;
+                            const valor = rotulo.nextElementSibling;
+                            return {
+                                texto: getComputedStyle(rotulo).textAlign,
+                                distancia: coluna.getBoundingClientRect().right - valor.getBoundingClientRect().right
+                            };
+                        });
+                        assert.equal(alinhamento.texto, 'right');
+                        assert.ok(Math.abs(alinhamento.distancia) < 1);
                     }
                 }
             }
@@ -215,7 +239,7 @@ async function testar() {
         assert.equal(await cartao('Titular novo').locator('a').count(), 0);
         await page.reload();
         await abrirCasas();
-        assert.equal((await dados()).casas.at(-1).url, undefined);
+        assert.equal((await dados()).casas.at(-1).url, '');
 
         async function restaurar(backup) {
             await Promise.all([
@@ -246,10 +270,84 @@ async function testar() {
         assert.equal(await campo('casaUrl').inputValue(), '');
         await enviar();
         assert.equal((await dados()).casas.at(-1).nome, 'Alfa sem URL');
-        assert.equal((await dados()).casas.at(-1).url, undefined);
+        assert.equal((await dados()).casas.at(-1).url, '');
         assert.equal(await cartao('Titular sem URL').locator('a').count(), 0);
         await campo('ordenacaoCasas').selectOption('alfabetica');
         assert.match(await page.locator('#listaCasas > div').first().textContent(), /Alfa sem URL/);
+        const legadoComMarcas = {
+            casas: enderecosLegados.map(([nome], indice) => ({
+                id: `legado-${indice}`, nome, conta: `Conta legada ${indice}`, bancaInicial: 0
+            })),
+            entradas: [{
+                id: 'entrada-ficticia', casaId: 'legado-0', mercado: 'Teste', data: '2026-12-06',
+                stake: 10, odd: 2, resultado: 'MEIO_GREEN', retornoRecebido: 15
+            }],
+            movimentacoes: [{
+                id: 'deposito-ficticio', casaId: 'legado-0', valor: 100, tipo: 'DEPOSITO', data: '2026-12-06'
+            }]
+        };
+        await restaurar(Buffer.from(JSON.stringify(legadoComMarcas)));
+        await page.waitForFunction(() => window.arbitbetCloudBridge.get().casas.length === 9);
+        for (const visual of ['cards', 'lista']) {
+            await modo(visual);
+            for (const [indice, [nome, url]] of enderecosLegados.entries()) {
+                const link = cartao(`Conta legada ${indice}`).getByRole('link', { name: nome });
+                assert.equal(await link.getAttribute('href'), url);
+                assert.equal(await link.getAttribute('target'), '_blank');
+                assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+            }
+        }
+        assert.deepEqual(await dados(), legadoComMarcas);
+        const contaBetboa = cartao('Conta legada 0');
+        const [abaBetboa] = await Promise.all([
+            page.waitForEvent('popup'),
+            contaBetboa.getByRole('link', { name: 'BETBOA' }).evaluate(el => el.click())
+        ]);
+        await abaBetboa.waitForLoadState();
+        assert.equal(abaBetboa.url(), 'https://betboa.net/');
+        await abaBetboa.close();
+
+        const editarBetboa = () => contaBetboa.locator('button').evaluate(el => el.click());
+        await editarBetboa();
+        assert.equal(await campo('casaUrl').inputValue(), 'https://betboa.net/');
+        await definir('casaUrl', urlPersonalizada);
+        await enviar();
+        await page.reload();
+        await abrirCasas();
+        assert.equal(await contaBetboa.locator('a').getAttribute('href'), urlPersonalizada);
+
+        await editarBetboa();
+        assert.equal(await campo('casaUrl').inputValue(), urlPersonalizada);
+        await definir('casaUrl', '');
+        await enviar();
+        await page.reload();
+        await abrirCasas();
+        assert.equal(await contaBetboa.locator('a').count(), 0);
+        const semLink = await dados();
+        assert.deepEqual(semLink, {
+            ...legadoComMarcas,
+            casas: [{ ...legadoComMarcas.casas[0], url: '' }, ...legadoComMarcas.casas.slice(1)]
+        });
+
+        const [backupRemocao] = await Promise.all([page.waitForEvent('download'), acionar('#btnExportar')]);
+        await restaurar(Buffer.from(JSON.stringify(legadoComMarcas)));
+        await contaBetboa.getByRole('link', { name: 'BETBOA' }).waitFor({ state: 'attached' });
+        await restaurar(await readFile(await backupRemocao.path()));
+        await page.waitForFunction(() => window.arbitbetCloudBridge.get().casas[0].url === '');
+        assert.equal(await contaBetboa.locator('a').count(), 0);
+        assert.deepEqual(await dados(), semLink);
+
+        await acionar('#btnNovaCasaSecao');
+        await definir('casaNome', '  partiu BET  ');
+        assert.equal(await campo('casaUrl').inputValue(), 'https://partiubet.io/pt-BR');
+        await definir('casaUrl', '');
+        await definir('casaNome', 'Partiu Bet');
+        await definir('casaConta', 'Nova conta sem link');
+        await enviar();
+        assert.equal((await dados()).casas.at(-1).url, '');
+        assert.equal(await cartao('Nova conta sem link').locator('a').count(), 0);
+        console.log('OK nove endereços padrão, URL personalizada, remoção em backup e dados financeiros preservados');
+
         await testarLogos(page, urlPersonalizada);
         assert.deepEqual(erros, []);
         console.log('OK remoção persistente, exportação, restauração atual e legada e bloqueio de link inseguro importado');
