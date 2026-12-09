@@ -191,6 +191,50 @@ async function testar() {
             assert.doesNotMatch(await texto(lista + ' tr:first-child'), /Quádruplo Green/);
         }
 
+        // Reproduz a diferença do painel com um crédito legado simulado.
+        const baseMov = { casaId: 'sim', data };
+        await page.evaluate(estado => window.arbitbetCloudBridge.replace(estado), {
+            casas: [{ ...casas[0], bancaInicial: 0 }],
+            entradas: [entrada('resultado-simulado', 100, 20, { resultado: 'GREEN', retornoRecebido: 1959.65 })],
+            movimentacoes: [
+                { ...baseMov, id: 'dep-sim', tipo: 'DEPOSITO', valor: 9760 },
+                { ...baseMov, id: 'saq-sim', tipo: 'SAQUE', valor: 8760 },
+                { ...baseMov, id: 'credito-sim', tipo: 'RODADAS_GRATIS', valor: 1.97 }
+            ]
+        });
+        await acionar('#desktopSidebar [data-nav="sec-resumo"]');
+        await acionar('[data-painel-periodo="tudo"]');
+        await acionar('[data-painel-modalidade="todas"]');
+        assert.match(await texto('#cardPatrimonio'), /R\$ 2\.861,62/);
+        assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
+        assert.match(await texto('#totalDisponivel'), /R\$ 2\.861,62/);
+        await acionar('#btnDeposito');
+        assert.equal(await texto('#tituloMov'), 'Registrar depósito');
+        assert.equal(await texto('#salvarMov'), 'Confirmar depósito');
+        await digitar('movValor', '75');
+        await acionar('#fecharMov');
+        await acionar('#btnSaque');
+        assert.equal(await texto('#tituloMov'), 'Registrar saque');
+        assert.equal(await texto('#salvarMov'), 'Confirmar saque');
+        assert.equal(await valor('movValor'), '');
+        assert.equal(await campo('movTipo').count(), 0);
+        await digitar('movValor', '1000');
+        await enviar('formMov');
+        assert.equal((await dados()).movimentacoes.at(-1).tipo, 'SAQUE');
+        assert.match(await texto('#totalDepositos'), /R\$ 9\.760,00/);
+        assert.match(await texto('#totalSaques'), /R\$ 9\.760,00/);
+        assert.match(await texto('#cardPatrimonio'), /R\$ 1\.861,62/);
+        assert.match(await texto('#totalDisponivel'), /R\$ 1\.861,62/);
+        assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
+        await page.clock.setFixedTime(new Date('2026-12-06T12:00:01Z'));
+        await acionar('#btnDeposito');
+        await digitar('movValor', '12');
+        await enviar('formMov');
+        assert.equal((await dados()).movimentacoes.at(-1).tipo, 'DEPOSITO');
+        assert.match(await texto('#totalDepositos'), /R\$ 9\.772,00/);
+        assert.match(await texto('#totalSaques'), /R\$ 9\.760,00/);
+        console.log('Ações de depósito e saque e conciliação simulada de R$ 1,97 validadas.');
+
         assert.deepEqual(erros, []);
         console.log('Resultados parciais, agregados, filtros, edição, reabertura e backups validados.');
     } finally {
