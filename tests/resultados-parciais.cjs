@@ -191,7 +191,9 @@ async function testar() {
             assert.doesNotMatch(await texto(lista + ' tr:first-child'), /Quádruplo Green/);
         }
 
-        // Reproduz a diferença do painel com um crédito legado simulado.
+        assert.equal(await campo('cardPatrimonioAjustes').getAttribute('hidden'), '');
+
+        // Reproduz a diferença do painel com dois ajustes simulados.
         const baseMov = { casaId: 'sim', data };
         await page.evaluate(estado => window.arbitbetCloudBridge.replace(estado), {
             casas: [{ ...casas[0], bancaInicial: 0 }],
@@ -199,7 +201,8 @@ async function testar() {
             movimentacoes: [
                 { ...baseMov, id: 'dep-sim', tipo: 'DEPOSITO', valor: 9760 },
                 { ...baseMov, id: 'saq-sim', tipo: 'SAQUE', valor: 8760 },
-                { ...baseMov, id: 'credito-sim', tipo: 'RODADAS_GRATIS', valor: 1.97 }
+                { ...baseMov, id: 'ajuste-1', tipo: 'RODADAS_GRATIS', valor: 0.47, obs: 'Ajuste de conciliação' },
+                { ...baseMov, id: 'ajuste-2', tipo: 'RODADAS_GRATIS', valor: 1.50, obs: 'Ajuste de conciliação de saldo' }
             ]
         });
         await acionar('#desktopSidebar [data-nav="sec-resumo"]');
@@ -208,6 +211,8 @@ async function testar() {
         assert.match(await texto('#cardPatrimonio'), /R\$ 2\.861,62/);
         assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
         assert.match(await texto('#totalDisponivel'), /R\$ 2\.861,62/);
+        assert.equal(await texto('#cardPatrimonioAjustes'), 'Ajustes de conciliação: +R$ 1,97');
+        assert.equal(await campo('cardPatrimonioAjustes').getAttribute('hidden'), null);
         await acionar('#btnDeposito');
         assert.equal(await texto('#tituloMov'), 'Registrar depósito');
         assert.equal(await texto('#salvarMov'), 'Confirmar depósito');

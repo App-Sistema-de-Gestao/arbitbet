@@ -354,6 +354,7 @@
                     </div>
                     <div id="cardPatrimonio" class="mt-2 text-2xl sm:text-3xl font-bold mono text-white">R$ 0,00</div>
                     <div id="cardPatrimonioSub" class="mt-2 text-xs text-slate-400 mono">Banca soma depósitos + P&L</div>
+                    <div id="cardPatrimonioAjustes" class="mt-1 text-xs text-slate-400 mono" hidden></div>
                 </div>
 
                 <div class="neon-card rounded-2xl p-4 sm:p-5">
@@ -956,6 +957,15 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('cardPatrimonio').textContent = formatBRL(patrimonioTotal);
                 document.getElementById('cardPatrimonioSub').textContent =
                     `Banca base ${formatBRL(bancaBase)} • P&L geral ${formatPnlBRL(pnlTotalHistorico)}`;
+
+                // Créditos legados incluem prêmios e ajustes. Só rotular os registros identificados como conciliação.
+                const ajustesConciliacao = estado.movimentacoes
+                    .filter(m => m.tipo === 'RODADAS_GRATIS' && /ajuste de concilia[çc][ãa]o/i.test(m.obs ?? ''))
+                    .reduce((total, m) => total + Math.round(Number(m.valor) * 100), 0) / 100;
+                const elAjustes = document.getElementById('cardPatrimonioAjustes');
+                elAjustes.hidden = !ajustesConciliacao;
+                elAjustes.textContent = ajustesConciliacao
+                    ? `Ajustes de conciliação: ${formatPnlBRL(ajustesConciliacao)}` : '';
 
                 const elLucro = document.getElementById('cardLucro');
                 elLucro.textContent = formatPnlBRL(pnlPeriodo);
