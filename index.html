@@ -820,7 +820,7 @@
                     historicoAcoes.pop();
                     mostrarFeedback('Última ação desfeita.');
                 } catch (erro) {
-                    mostrarFeedback(erro.message);
+                    alert(erro.message);
                 } finally {
                     desfazendo = false;
                     atualizarBotaoDesfazer();

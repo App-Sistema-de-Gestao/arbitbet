@@ -117,15 +117,44 @@ async function safeSync(){
  }catch(e){if(token===syncRunToken&&uid===currentUid)pauseSync(e.message);}
  finally{syncBusy=false;}
 }
-async function aguardarSincronizacaoParaCorrecao(){
+async function aguardarSincronizacaoParaCorrecao(reversao){
  const uid=currentUid,epoch=authEpoch;
- const guard=()=>{if(!uid||uid!==currentUid||epoch!==authEpoch||maintenance()||maintenanceBusy||uploadBusy||!syncBaseline)throw Error('Sincronização indisponível. Confira Nuvem antes de continuar.');};
+ const guard=()=>{if(!uid||uid!==currentUid||epoch!==authEpoch||maintenance()||maintenanceBusy||uploadBusy||autoUploadEnabled)throw Error('Sincronização indisponível. Confira Nuvem antes de continuar.');};
  guard();
  for(let i=0;syncBusy&&i<100;i++){await new Promise(resolve=>setTimeout(resolve,100));guard();}
  if(syncBusy)throw Error('Gravação em andamento. Tente novamente.');
- if(!sameState(window.arbitbetCloudBridge.get(),syncBaseline))await safeSync();
+ const ponte=window.arbitbetCloudBridge;
+ if(reversao&&!sameState(ponte.get(),reversao.esperado))throw Error('Os dados locais mudaram. Confira o lançamento antes de continuar.');
+ if(syncBaseline&&!sameState(ponte.get(),syncBaseline))await safeSync();
  guard();
- if(syncBusy||!sameState(window.arbitbetCloudBridge.get(),syncBaseline))throw Error('Alterações pendentes ou conflito. Confira Nuvem.');
+ if(syncBusy)throw Error('Gravação em andamento. Tente novamente.');
+ if(reversao&&!sameState(ponte.get(),reversao.esperado))throw Error('Os dados locais mudaram. Confira o lançamento antes de continuar.');
+ if(syncBaseline&&sameState(ponte.get(),syncBaseline))return false;
+
+ // A pausa pode ter ocorrido antes ou depois de a transação chegar à nuvem.
+ const local=ponte.get();
+ syncBusy=true;
+ try{
+  const cloud=await consultarNuvem({somenteServidor:true});
+  guard();
+  if(!cloud.existe||!valid(cloud)||!Number.isInteger(cloud.revisao)||cloud.revisao<1)throw Error('Dados da nuvem indisponíveis. Tente novamente.');
+  if(!sameState(local,ponte.get()))throw Error('Os dados locais mudaram durante a conferência. Tente novamente.');
+  if(sameState(local,cloud)){
+   remote=cloud;
+   startSafeSync(cloud);
+   return false;
+  }
+  if(reversao&&sameState(reversao.anterior,cloud)){
+   downloadJson(local,reversao.backup);
+   ponte.replace(reversao.anterior,reversao.origem);
+   remote=cloud;
+   startSafeSync(cloud);
+   $('cloudLocal').textContent=resumo(cloud);
+   $('cloudRemote').textContent=resumo(cloud)+' · Revisão '+cloud.revisao;
+   return true;
+  }
+  throw Error('Há outras diferenças entre o app e a nuvem. Abra Nuvem e use Diagnosticar diferenças antes de continuar.');
+ }finally{syncBusy=false;}
 }
 function startSafeSync(data){
  stopSafeSync();
@@ -157,6 +186,12 @@ function differences(a,b){
  return result;
 }
 const sameState=(a,b)=>Object.values(differences(a,b)).every(x=>!x.apenasLocal.length&&!x.apenasNuvem.length&&!x.divergentes.length);
+function temUmaMovimentacaoPendente(local,cloud){
+ const ids=new Set(cloud.movimentacoes.map(m=>m.id));
+ const extras=local.movimentacoes.filter(m=>!ids.has(m.id));
+ return extras.length===1&&['DEPOSITO','SAQUE'].includes(extras[0].tipo)&&
+  sameState({...local,movimentacoes:local.movimentacoes.filter(m=>m.id!==extras[0].id)},cloud);
+}
 function diagnosticText(d){
  const names={casas:'Casas',entradas:'Apostas',movimentacoes:'Movimentações'};
  return Object.entries(d).map(([k,v])=>names[k]+': '+v.apenasLocal.length+' só no navegador, '+v.apenasNuvem.length+' só na nuvem, '+v.divergentes.length+' com conteúdo diferente').join(' | ');
@@ -744,6 +779,11 @@ function start(){
    if(maintenance()){unlock(data);return;}
     if(empty){window.arbitbetCloudBridge.replace({casas:clone(data.casas),entradas:clone(data.entradas),movimentacoes:clone(data.movimentacoes)});unlock(data);return;}
    if(sameState(local,data)){unlock(data);return;}
+   if(owner===user.uid&&temUmaMovimentacaoPendente(local,data)){
+    unlock(data);
+    info('Uma movimentação só existe neste navegador. Você pode excluí-la pelo histórico ou conferir as diferenças em Nuvem. Nenhum dado foi enviado.');
+    return;
+   }
    status.textContent='Dados locais diferentes da nuvem. Nenhum dado foi enviado. Local: '+resumo(local)+' | Nuvem: '+resumo(data)+'.';
    restore.classList.remove('hidden');
    restore.onclick=async()=>{
@@ -763,7 +803,9 @@ function start(){
  }
  window.arbitbetDesfazerAcao=async (anterior,esperado)=>{
   const uid=currentUid,epoch=authEpoch;
-  await aguardarSincronizacaoParaCorrecao();
+  if(await aguardarSincronizacaoParaCorrecao({
+   anterior,esperado,origem:'desfazer',backup:'arbitbet-antes-desfazer'
+  }))return;
   const ponte=window.arbitbetCloudBridge;
   if(epoch!==authEpoch||uid!==currentUid||syncBusy||!sameState(ponte.get(),esperado)||!sameState(syncBaseline,esperado)){
    throw Error('Os dados mudaram desde a última ação. Confira a Nuvem.');
@@ -785,7 +827,16 @@ function start(){
   }finally{syncBusy=false;}
  };
  window.arbitbetCorrigirMovimentacao=async (anterior,valor)=>{
-  await aguardarSincronizacaoParaCorrecao();
+  const esperado=window.arbitbetCloudBridge.get();
+  const movEsperado=esperado.movimentacoes.find(x=>x.id===anterior.id);
+  if(!movEsperado||stable(movEsperado)!==stable(anterior)){
+   throw Error('Lançamento alterado. Confira novamente.');
+  }
+  const reversao=valor===null?{
+   anterior:{...esperado,movimentacoes:esperado.movimentacoes.filter(x=>x.id!==anterior.id)},
+   esperado,origem:'acao',backup:'arbitbet-antes-corrigir-movimentacao'
+  }:undefined;
+  if(await aguardarSincronizacaoParaCorrecao(reversao))return;
   if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
   const uid=currentUid,epoch=authEpoch,local=window.arbitbetCloudBridge.get();
   if(!sameState(local,syncBaseline))throw Error('Aguarde a sincronização das alterações pendentes.');
