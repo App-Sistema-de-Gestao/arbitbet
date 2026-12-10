@@ -245,7 +245,12 @@ async function testar() {
                 if (valor !== null) throw Error('Ajustes devem permitir somente exclusão.');
                 const estado = window.arbitbetCloudBridge.get();
                 estado.movimentacoes = estado.movimentacoes.filter(item => item.id !== movimento.id);
-                window.arbitbetCloudBridge.replace(estado);
+                window.arbitbetCloudBridge.replace(estado, 'acao');
+            };
+            window.arbitbetDesfazerAcao = (anterior, esperado) => {
+                const ponte = window.arbitbetCloudBridge;
+                if (JSON.stringify(ponte.get()) !== JSON.stringify(esperado)) throw Error('Estado alterado.');
+                ponte.replace(anterior, 'desfazer');
             };
         });
         const linhasAjuste = page.locator('#historicoMov tr').filter({ hasText: 'Ajuste de conciliação' });
@@ -262,6 +267,22 @@ async function testar() {
         });
         assert.equal(await campo('cardPatrimonioAjustes').getAttribute('hidden'), '');
         assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
+
+        assert.equal(await campo('btnDesfazer').isEnabled(), true);
+        assert.equal((await texto('#btnDesfazer')).trim(), '');
+        await acionar('#btnDesfazer');
+        await page.waitForFunction(() => window.arbitbetCloudBridge.get().movimentacoes.some(m => m.id === 'ajuste-2'));
+        assert.equal(await texto('#cardPatrimonioAjustes'), 'Ajustes de conciliação: +R$ 1,50');
+        await acionar('#btnDesfazer');
+        await page.waitForFunction(() => window.arbitbetCloudBridge.get().movimentacoes.some(m => m.id === 'ajuste-1'));
+        assert.deepEqual(await dados(), antesDaRetirada);
+        assert.equal(await texto('#cardPatrimonioAjustes'), 'Ajustes de conciliação: +R$ 1,97');
+        assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
+
+        await page.evaluate(estado => window.arbitbetCloudBridge.replace({
+            ...estado, movimentacoes: estado.movimentacoes.slice(1)
+        }), antesDaRetirada);
+        assert.equal(await campo('btnDesfazer').isDisabled(), true);
 
         console.log('Ações de depósito e saque e conciliação simulada de R$ 1,97 validadas.');
 

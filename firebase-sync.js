@@ -213,6 +213,25 @@ export async function excluirEntradaConfirmada(entrada, confirmado){
   tx.set(ref,next);return next;
  });
 }
+export async function desfazerAcaoConfirmada(anterior, esperado, revisaoEsperada, confirmado){
+ if(confirmado!==true||!Number.isInteger(revisaoEsperada)||revisaoEsperada<1)throw Error('Confirmação ou revisão inválida.');
+ validarEstado(anterior);validarEstado(esperado);
+ const casas=indexar(anterior.casas,'casas');
+ if([...anterior.entradas,...anterior.movimentacoes].some(item=>!casas.has(item.casaId)))throw Error('Referências inválidas.');
+ const uid=usuarioAtual().uid,ref=pathFor(uid);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(auth?.currentUser?.uid!==uid||!snap.exists())throw Error('Conta ou nuvem indisponível.');
+  const cloud=snap.data();
+  if(cloud.revisao!==revisaoEsperada||['casas','entradas','movimentacoes'].some(campo=>!equal(cloud[campo],esperado[campo]))){
+   throw Error('Os dados na nuvem mudaram. Confira as diferenças antes de desfazer.');
+  }
+  const next={...cloud,casas:anterior.casas,entradas:anterior.entradas,movimentacoes:anterior.movimentacoes,
+   revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
+  tx.set(ref,next);
+  return next.revisao;
+ });
+}
 export async function sincronizarTresVias(base,local,revisaoBase){
  validarEstado(base);validarEstado(local);
  if(!Number.isInteger(revisaoBase)||revisaoBase<1)throw Error('Revisão de referência inválida.');
