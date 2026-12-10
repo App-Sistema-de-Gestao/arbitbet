@@ -36,9 +36,10 @@ function usuarioAtual() {
   if (!user || !db) throw new Error('Faça login no Firebase antes de acessar dados na nuvem.');
   return user;
 }
-export async function consultarNuvem() {
+export async function consultarNuvem({ somenteServidor = false } = {}) {
   const user = usuarioAtual();
-  const snapshot = await getDoc(pathFor(user.uid));
+  const ler = somenteServidor ? getDocFromServer : getDoc;
+  const snapshot = await ler(pathFor(user.uid));
   return snapshot.exists() ? { existe: true, ...snapshot.data() } : { existe: false, revisao: 0 };
 }
 function validarEstado(estado) {
