@@ -926,6 +926,10 @@ el('painelZero').style.left=p.zero+'%';Object.assign(el('painelProgresso').style
 el('painelStopLabel').textContent='Stop −'+formatBRL(stop);el('painelMetaLabel').textContent='Meta '+formatBRL(meta);
 el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!':p.estado==='Stop atingido'?'Limite atingido':pnl<0&&stop>0?'Limite consumido: '+(Math.abs(pnl)/stop*100).toFixed(1)+'%':meta>0?'Faltam '+formatBRL(Math.max(0,meta-pnl)):'Configure a meta e o stop.';
 }
+            function ehAjusteConciliacao(mov) {
+                return mov.tipo === 'RODADAS_GRATIS' && /ajuste de concilia[çc][ãa]o/i.test(mov.obs ?? '');
+            }
+
             function renderizarCards() {
                 atualizarLimitesPainel();
                 const entradasPeriodo = filtrarEntradasPorPeriodo(estado.entradas);
@@ -960,7 +964,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
 
                 // Créditos legados incluem prêmios e ajustes. Só rotular os registros identificados como conciliação.
                 const ajustesConciliacao = estado.movimentacoes
-                    .filter(m => m.tipo === 'RODADAS_GRATIS' && /ajuste de concilia[çc][ãa]o/i.test(m.obs ?? ''))
+                    .filter(ehAjusteConciliacao)
                     .reduce((total, m) => total + Math.round(Number(m.valor) * 100), 0) / 100;
                 const elAjustes = document.getElementById('cardPatrimonioAjustes');
                 elAjustes.hidden = !ajustesConciliacao;
@@ -1961,16 +1965,17 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 opcoes(casa,estado.casas.map(c=>[c.id,c.nome+' — '+c.conta]),'Todas as casas');
                 opcoes(titular,[...new Set(estado.casas.map(c=>c.conta))].map(t=>[t,t]),'Todos os titulares');
                 const inicio=document.getElementById('finInicio').value,fim=document.getElementById('finFim').value,tipo=document.getElementById('finTipo').value;
-                const rows=estado.movimentacoes.filter(m=>['DEPOSITO','SAQUE'].includes(m.tipo)&&(!casa.value||m.casaId===casa.value)&&(!titular.value||obterCasaPorId(m.casaId).conta===titular.value)&&(!inicio||m.data>=inicio)&&(!fim||m.data<=fim)&&(!tipo||m.tipo===tipo)).sort((a,b)=>b.data.localeCompare(a.data));
+                const rows=estado.movimentacoes.filter(m=>(['DEPOSITO','SAQUE'].includes(m.tipo)||ehAjusteConciliacao(m))&&(!casa.value||m.casaId===casa.value)&&(!titular.value||obterCasaPorId(m.casaId).conta===titular.value)&&(!inicio||m.data>=inicio)&&(!fim||m.data<=fim)&&(!tipo||m.tipo===tipo)).sort((a,b)=>b.data.localeCompare(a.data));
                 const soma=t=>rows.filter(m=>m.tipo===t).reduce((a,m)=>a+Number(m.valor),0);
                 document.getElementById('finTotais').textContent='Depósitos: '+formatBRL(soma('DEPOSITO'))+' | Saques: '+formatBRL(soma('SAQUE'));
                 const tbody=document.getElementById('historicoMov');tbody.replaceChildren();
-                for(const m of rows){const c=obterCasaPorId(m.casaId),tr=document.createElement('tr');tr.className='border-t border-darkborder';for(const [i,v] of [m.data.split('-').reverse().join('/'),c.nome,c.conta,m.tipo==='DEPOSITO'?'Depósito':'Saque',formatBRL(m.valor)].entries()){const td=document.createElement('td');td.className='p-2 '+(i===4?'text-right mono':'');td.textContent=v;tr.append(td)}
+                for(const m of rows){const ajuste=ehAjusteConciliacao(m),rotulo=ajuste?'Ajuste de conciliação':m.tipo==='DEPOSITO'?'Depósito':'Saque';const c=obterCasaPorId(m.casaId),tr=document.createElement('tr');tr.className='border-t border-darkborder';for(const [i,v] of [m.data.split('-').reverse().join('/'),c.nome,c.conta,rotulo,formatBRL(m.valor)].entries()){const td=document.createElement('td');td.className='p-2 '+(i===4?'text-right mono':'');td.textContent=v;tr.append(td)}
  const td=document.createElement('td');td.className='p-2 text-right whitespace-nowrap';
  for(const [label,cls,excluir] of [['Editar','text-sky-300',false],['Excluir','text-red-400',true]]){
+ if(ajuste&&!excluir)continue;
  const btn=document.createElement('button');btn.type='button';btn.className='px-2 py-1 rounded border border-darkborder ml-1 '+cls;btn.textContent=label;
  btn.onclick=async()=>{
- const desc=(m.tipo==='DEPOSITO'?'Depósito':'Saque')+' — '+c.nome+' / '+c.conta+' — '+m.data.split('-').reverse().join('/')+' — '+formatBRL(m.valor);
+ const desc=rotulo+' — '+c.nome+' / '+c.conta+' — '+m.data.split('-').reverse().join('/')+' — '+formatBRL(m.valor);
  let valor=null;
  if(excluir){if(!confirm('Excluir definitivamente este lançamento?\n'+desc))return;}
  else{const raw=prompt('Corrigir valor: '+desc+'\nInforme o novo valor em reais:',Number(m.valor).toFixed(2).replace('.',','));if(raw===null)return;

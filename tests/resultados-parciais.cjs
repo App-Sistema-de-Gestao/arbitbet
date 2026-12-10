@@ -238,6 +238,31 @@ async function testar() {
         assert.equal((await dados()).movimentacoes.at(-1).tipo, 'DEPOSITO');
         assert.match(await texto('#totalDepositos'), /R\$ 9\.772,00/);
         assert.match(await texto('#totalSaques'), /R\$ 9\.760,00/);
+        const antesDaRetirada = await dados();
+        await page.evaluate(() => {
+            // A interface é exercitada com uma cópia local e sem Firebase.
+            window.arbitbetCorrigirMovimentacao = (movimento, valor) => {
+                if (valor !== null) throw Error('Ajustes devem permitir somente exclusão.');
+                const estado = window.arbitbetCloudBridge.get();
+                estado.movimentacoes = estado.movimentacoes.filter(item => item.id !== movimento.id);
+                window.arbitbetCloudBridge.replace(estado);
+            };
+        });
+        const linhasAjuste = page.locator('#historicoMov tr').filter({ hasText: 'Ajuste de conciliação' });
+        assert.equal(await linhasAjuste.count(), 2);
+        assert.equal(await linhasAjuste.locator('button', { hasText: 'Editar' }).count(), 0);
+        for (const valor of ['R$ 0,47', 'R$ 1,50']) {
+            await linhasAjuste.filter({ hasText: valor }).locator('button', { hasText: 'Excluir' })
+                .evaluate(el => el.click());
+            await linhasAjuste.filter({ hasText: valor }).waitFor({ state: 'detached' });
+        }
+        assert.deepEqual(await dados(), {
+            ...antesDaRetirada,
+            movimentacoes: antesDaRetirada.movimentacoes.filter(m => !['ajuste-1', 'ajuste-2'].includes(m.id))
+        });
+        assert.equal(await campo('cardPatrimonioAjustes').getAttribute('hidden'), '');
+        assert.match(await texto('#cardLucro'), /R\$ 1\.859,65/);
+
         console.log('Ações de depósito e saque e conciliação simulada de R$ 1,97 validadas.');
 
         assert.deepEqual(erros, []);
