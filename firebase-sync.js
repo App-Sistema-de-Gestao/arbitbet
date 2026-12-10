@@ -555,7 +555,8 @@ export async function gravarMigracaoControlada({base, candidato, revisaoEsperada
 }
 
 export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado){
- if(confirmado!==true||!anterior?.id||!['DEPOSITO','SAQUE'].includes(anterior.tipo))throw Error('Movimentação ou confirmação inválida.');
+ const ajusteExcluivel=valor===null&&anterior?.tipo==='RODADAS_GRATIS'&&/ajuste de concilia[çc][ãa]o/i.test(anterior.obs??'');
+ if(confirmado!==true||!anterior?.id||(!['DEPOSITO','SAQUE'].includes(anterior.tipo)&&!ajusteExcluivel))throw Error('Movimentação ou confirmação inválida.');
  if(valor!==null&&(!Number.isFinite(valor)||valor<=0||Math.abs(valor*100-Math.round(valor*100))>1e-6))throw Error('Valor inválido.');
  const uid=usuarioAtual().uid,ref=pathFor(uid);
  return runTransaction(db,async tx=>{
