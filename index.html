@@ -275,6 +275,9 @@
 
         <!-- Ações Rápidas -->
         <div class="header-actions flex items-center gap-2 shrink-0">
+            <button type="button" id="btnDesfazer" aria-label="Desfazer última ação" title="Desfazer última ação" disabled class="px-3 py-2 rounded-xl text-xs bg-darkcard text-sky-300 border border-darkborder disabled:opacity-40 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            </button>
             <button id="btnInstalar" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-white border border-darkborder" style="display:none"><i class="fa-solid fa-download"></i> Instalar</button><button type="button" id="btnDeposito" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-neonGreen border border-emerald-500/40">Depósito</button><button type="button" id="btnSaque" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-amber-300 border border-amber-500/40">Saque</button><button id="btnImportar" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-amber-300 border border-amber-500/40" title="Restaurar backup JSON">Importar</button><input id="arquivoImportacao" type="file" accept=".json,application/json" class="hidden" aria-label="Selecionar backup JSON"><button id="btnExportar" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-white border border-darkborder" title="Backup JSON">Backup</button><button id="btnSair" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-white border border-darkborder">Sair</button><button id="btnAbrirCasa" class="px-3 py-2 rounded-xl text-xs font-semibold bg-darkcard text-neonGreen border border-emerald-500/40 hover:bg-emerald-500/10 transition flex items-center gap-1.5">
                 <i class="fa-solid fa-building-columns"></i>
                 <span class="hidden sm:inline">Nova Casa</span>
@@ -777,6 +780,52 @@
 
             let estado = carregarEstado();
             estado.movimentacoes ||= [];
+            const btnDesfazer = document.getElementById('btnDesfazer');
+            const historicoAcoes = [];
+            let estadoPersistido = JSON.stringify(estado);
+            let desfazendo = false;
+            const atualizarBotaoDesfazer = () => {
+                btnDesfazer.disabled = desfazendo || historicoAcoes.length === 0;
+            };
+
+            function persistirEstado(novo, origem) {
+                const serializado = JSON.stringify(novo);
+                localStorage.setItem(STORAGE_KEY, serializado);
+                if (serializado !== estadoPersistido) {
+                    if (origem === 'acao') {
+                        historicoAcoes.push(estadoPersistido);
+                        if (historicoAcoes.length > 10) historicoAcoes.shift();
+                    } else if (origem !== 'desfazer') {
+                        historicoAcoes.length = 0;
+                    }
+                    estadoPersistido = serializado;
+                }
+                estado = novo;
+                atualizarBotaoDesfazer();
+            }
+
+            btnDesfazer.onclick = async () => {
+                if (desfazendo || !historicoAcoes.length) return;
+                if (typeof window.arbitbetDesfazerAcao !== 'function') {
+                    mostrarFeedback('Sincronização indisponível. Confira a Nuvem.');
+                    return;
+                }
+                if (!confirm('Desfazer a última alteração feita nesta sessão?')) return;
+                const anterior = JSON.parse(historicoAcoes.at(-1));
+                const atual = JSON.parse(estadoPersistido);
+                desfazendo = true;
+                atualizarBotaoDesfazer();
+                try {
+                    await window.arbitbetDesfazerAcao(anterior, atual);
+                    historicoAcoes.pop();
+                    mostrarFeedback('Última ação desfeita.');
+                } catch (erro) {
+                    mostrarFeedback(erro.message);
+                } finally {
+                    desfazendo = false;
+                    atualizarBotaoDesfazer();
+                }
+            };
             // Não alterar automaticamente registros importados ou existentes.
             // Novos lançamentos devem ocorrer somente por ação explícita do usuário.
             let periodoAtual = 'mensal';
@@ -811,7 +860,7 @@
 
             function salvarEstado() {
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+                    persistirEstado(estado, 'acao');
                     window.dispatchEvent(new Event('arbitbet:local-change'));
                 } catch (err) {
                     console.error('Erro ao salvar dados locais:', err);
@@ -1389,7 +1438,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         label.textContent='· '+rotulo;
                         resumoCell.append(' ',label);
                     }
-                    const editarHora=()=>{const v=prompt('Horário da partida (HH:MM; vazio para remover)',hora);if(v===null)return;const h=v.trim();if(h&&!horaArb(h))return alert('Informe um horário válido de 00:00 a 23:59.');const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,horaPartida:h}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarArbitragens();}catch(err){alert('Não foi possível salvar o horário.');}}; const horaPrefix=document.createElement('span');horaPrefix.className='text-sky-300 whitespace-nowrap';if(hora)horaPrefix.append(document.createTextNode(hora+' '));horaPrefix.append(action('Editar horário '+hora,'text-sky-300',editarHora,'fa-pencil'));horaPrefix.append(document.createTextNode(' · '));resumoCell.prepend(horaPrefix); resumoCell.append(action(dg?'Mover para Arbitragens':'Mover para Duplo Green','text-sky-300',()=>{const destino=dg?'ARBITRAGEM':'DUPLO_GREEN';if(!confirm('Mover todas as '+entradasCompletas.length+' entradas para '+(dg?'Arbitragens':'Duplo Green')+'?'))return;const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,categoria:destino}:e)};try{localStorage.setItem(STORAGE_KEY,JSON.stringify(next));estado=next;window.dispatchEvent(new Event('arbitbet:local-change'));renderizarTudo();mostrarFeedback('Operação transferida.');}catch(err){alert('Não foi possível transferir a operação.');}},'fa-right-left'));
+                    const editarHora=()=>{const v=prompt('Horário da partida (HH:MM; vazio para remover)',hora);if(v===null)return;const h=v.trim();if(h&&!horaArb(h))return alert('Informe um horário válido de 00:00 a 23:59.');const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,horaPartida:h}:e)};try{persistirEstado(next,'acao');window.dispatchEvent(new Event('arbitbet:local-change'));renderizarArbitragens();}catch(err){alert('Não foi possível salvar o horário.');}}; const horaPrefix=document.createElement('span');horaPrefix.className='text-sky-300 whitespace-nowrap';if(hora)horaPrefix.append(document.createTextNode(hora+' '));horaPrefix.append(action('Editar horário '+hora,'text-sky-300',editarHora,'fa-pencil'));horaPrefix.append(document.createTextNode(' · '));resumoCell.prepend(horaPrefix); resumoCell.append(action(dg?'Mover para Arbitragens':'Mover para Duplo Green','text-sky-300',()=>{const destino=dg?'ARBITRAGEM':'DUPLO_GREEN';if(!confirm('Mover todas as '+entradasCompletas.length+' entradas para '+(dg?'Arbitragens':'Duplo Green')+'?'))return;const ids=new Set(entradasCompletas.map(e=>e.id));const next={...estado,entradas:estado.entradas.map(e=>ids.has(e.id)?{...e,categoria:destino}:e)};try{persistirEstado(next,'acao');window.dispatchEvent(new Event('arbitbet:local-change'));renderizarTudo();mostrarFeedback('Operação transferida.');}catch(err){alert('Não foi possível transferir a operação.');}},'fa-right-left'));
                     const previsao=previsaoOperacao(entradasCompletas);
                     if(previsao){const p=document.createElement('span');p.className='text-amber-400 ml-3 whitespace-nowrap';p.title='Faixa teórica: resultados exclusivos e cobertura completa, sem pagamento antecipado adicional';p.textContent=formatBRL(previsao.min)+' ~ '+formatBRL(previsao.max);resumoCell.append(p);}
                     const detalhes=[];
@@ -2056,8 +2105,8 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     const url=URL.createObjectURL(copia);const link=document.createElement('a');link.href=url;link.download='arbitbet-antes-importacao-'+dataLocal()+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
                     const novoEstado={casas:importado.casas,entradas:importado.entradas,movimentacoes:importado.movimentacoes};
                     // Persistir antes de substituir o estado em memória; falhas não apagam os dados atuais.
-                    localStorage.setItem(STORAGE_KEY,JSON.stringify(novoEstado));
-                    estado=novoEstado;renderizarTudo();mostrarFeedback('Backup restaurado. Confira os saldos antes de continuar.');
+                    persistirEstado(novoEstado);
+                    renderizarTudo();mostrarFeedback('Backup restaurado. Confira os saldos antes de continuar.');
                 }catch(erro){alert('Importação cancelada: '+erro.message);}
             };
             // A autenticação é controlada exclusivamente pelo módulo Firebase.
@@ -2164,8 +2213,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     });
                     for(const [id,valor] of reservas)if(Math.round(valor*100)>Math.round(disponivelCasa(id)*100))throw Error('Saldo disponível insuficiente em '+obterCasaPorId(id).nome+'.');
                     const next={...estado,entradas:[...estado.entradas,...entries]};
-                    localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
-                    estado=next;
+                    persistirEstado(next, 'acao');
                     window.dispatchEvent(new Event('arbitbet:local-change'));
                     renderizarTudo();
                     navegarSecao(categoria==='DUPLO_GREEN'?'sec-duplogreen':'sec-arbitragens');
@@ -2175,13 +2223,15 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             // Ponte limitada ao módulo experimental; sem sincronização automática.
             window.arbitbetCloudBridge = Object.freeze({
                 get: () => JSON.parse(JSON.stringify(estado)),
-                replace: (novo) => {
+                limparHistorico: () => {
+                    historicoAcoes.length = 0;
+                    atualizarBotaoDesfazer();
+                },
+                replace: (novo, origem) => {
                     if (!novo || !Array.isArray(novo.casas) || !Array.isArray(novo.entradas) || !Array.isArray(novo.movimentacoes)) throw Error('Backup inválido.');
                     const ids = new Set(novo.casas.map(c => c.id));
                     if (ids.size !== novo.casas.length || novo.entradas.some(e => !ids.has(e.casaId)) || novo.movimentacoes.some(m => !ids.has(m.casaId))) throw Error('Referências inválidas.');
-                    const serializado = JSON.stringify(novo);
-                    localStorage.setItem(STORAGE_KEY, serializado);
-                    estado = JSON.parse(serializado);
+                    persistirEstado(JSON.parse(JSON.stringify(novo)), origem);
                     renderizarTudo();
                 }
             });

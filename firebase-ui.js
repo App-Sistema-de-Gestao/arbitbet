@@ -1,5 +1,5 @@
 // Interface experimental da nuvem: somente branch feature/firebase-sync-testes.
-import { testarExclusoesLaboratorio, corrigirMovimentacaoConfirmada, gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
+import { testarExclusoesLaboratorio, corrigirMovimentacaoConfirmada, desfazerAcaoConfirmada, gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
 
 const config = {
   apiKey: 'AIzaSyD-PNK3A4AoMhqNaj2yEgz_rjjyFBhhj1I',
@@ -712,7 +712,7 @@ function start(){
  const banner=document.createElement('p');banner.id='maintenanceBanner';banner.hidden=true;banner.textContent='Manutenção financeira ativa. Abra Nuvem para consultar ou retomar.';banner.style.cssText='padding:12px;background:#78350f;color:white;text-align:center';document.body.prepend(banner);
  document.addEventListener('click',e=>{if(maintenance()&&!e.target.closest('#cloudOverlay,#btnCloud,#btnSair,#loginOverlay')){e.preventDefault();e.stopImmediatePropagation();}},true);
  for(const type of ['submit','change','drop'])document.addEventListener(type,e=>{if(maintenance()&&!e.target.closest('#cloudOverlay,#loginOverlay')){e.preventDefault();e.stopImmediatePropagation();}},true);
- btn.id='btnCloud';document.querySelector('.header-actions')?.prepend(btn);
+ btn.id='btnCloud';$('btnDesfazer').after(btn);
  const gate=$('loginOverlay'), form=$('formLogin'), status=$('loginErro'), ownerKey='arbitbet_financial_owner_v1';
  const lock=()=>{gate.style.display='flex';$('cloudOverlay').classList.add('hidden');$('cloudOverlay').classList.remove('flex');};
  const ready=(yes)=>{$('loginEntrar').disabled=!yes;$('loginRecuperar').disabled=!yes;};
@@ -761,6 +761,29 @@ function start(){
    };
   }catch(e){if(active()){status.textContent='Acesso aguardando conferência: '+e.message;retry.classList.remove('hidden');retry.onclick=()=>{if(active())void prepare(user,epoch);};}}
  }
+ window.arbitbetDesfazerAcao=async (anterior,esperado)=>{
+  const uid=currentUid,epoch=authEpoch;
+  await aguardarSincronizacaoParaCorrecao();
+  const ponte=window.arbitbetCloudBridge;
+  if(epoch!==authEpoch||uid!==currentUid||syncBusy||!sameState(ponte.get(),esperado)||!sameState(syncBaseline,esperado)){
+   throw Error('Os dados mudaram desde a última ação. Confira a Nuvem.');
+  }
+  syncBusy=true;
+  try{
+   downloadJson(esperado,'arbitbet-antes-desfazer');
+   const revisao=await desfazerAcaoConfirmada(anterior,syncBaseline,syncRevision,true);
+   if(epoch!==authEpoch||uid!==currentUid)throw Error('Sessão alterada. Confira a Nuvem.');
+   if(!sameState(ponte.get(),esperado)){
+    pauseSync('Alteração local durante o desfazer. Confira diferenças.');
+    throw Error('A ação foi desfeita na nuvem. Confira as alterações locais antes de continuar.');
+   }
+   ponte.replace(anterior,'desfazer');
+   remote={...anterior,revisao,existe:true};
+   startSafeSync(remote);
+   $('cloudLocal').textContent=resumo(remote);
+   $('cloudRemote').textContent=resumo(remote)+' · Revisão '+revisao;
+  }finally{syncBusy=false;}
+ };
  window.arbitbetCorrigirMovimentacao=async (anterior,valor)=>{
   await aguardarSincronizacaoParaCorrecao();
   if(maintenance()||maintenanceBusy||uploadBusy||!currentUid||!syncBaseline||syncBusy)throw Error('Sincronização indisponível ou em andamento. Tente novamente.');
@@ -774,7 +797,7 @@ function start(){
    const next=await corrigirMovimentacaoConfirmada(mov,valor,true);
    if(epoch!==authEpoch||uid!==currentUid)throw Error('Sessão alterada. Confira a nuvem.');
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante correção. Confira diferenças.');throw Error('Correção registrada na nuvem; confira alterações locais.');}
-   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes});
+   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes},'acao');
    remote={...next,existe:true};startSafeSync(remote);
    $('cloudLocal').textContent=resumo(remote);
    $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
@@ -792,7 +815,7 @@ function start(){
    const next=await excluirEntradaConfirmada(entrada,true);
    if(epoch!==authEpoch||uid!==currentUid)return;
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante exclusão. Confira diferenças.');throw Error('Exclusão registrada na nuvem; confira alterações locais.');}
-   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes});
+   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes},'acao');
    remote={...next,existe:true};startSafeSync(remote);
    $('cloudLocal').textContent=resumo(remote);
    $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
@@ -801,6 +824,7 @@ function start(){
  lock();ready(false);
  try{configurarFirebase(config);observarUsuario(user=>{
   const epoch=++authEpoch;
+  window.arbitbetCloudBridge.limparHistorico();
   stopAuto();stopSafeSync();stopLabWatch();lock();
   currentUid=user?.uid||null;email=user?.email||'';remote=null;lastAutoNotice='';showMaintenance();
   $('cloudLogin').classList.toggle('hidden',!!user);$('cloudLogged').classList.toggle('hidden',!user);
