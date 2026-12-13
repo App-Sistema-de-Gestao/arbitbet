@@ -196,7 +196,9 @@ export function conciliarTresVias(base,local,cloud){
   if(campo==="freebets" && base.freebets?.length && (local.freebets===undefined || cloud.freebets===undefined)) throw Error("Freebets ausentes em uma cópia. Sincronização pausada.");
   const b=indexar(base[campo] ?? [],campo),l=indexar(local[campo] ?? [],campo),r=indexar(cloud[campo] ?? [],campo);
   const merged=new Map();
-  for(const id of new Set([...b.keys(),...l.keys(),...r.keys()])){
+  // Conservar a ordem remota das freebets para evitar novas revisões por mera permutação.
+  const ids=campo==='freebets' ? [...r.keys(),...l.keys(),...b.keys()] : [...b.keys(),...l.keys(),...r.keys()];
+  for(const id of new Set(ids)){
    const before=b.get(id),mine=l.get(id),theirs=r.get(id);
    if(before && !mine && theirs)throw Error('Exclusão detectada em '+campo+'/'+id+'. Sincronização pausada.');
    const localChanged=!equal(mine,before),cloudChanged=!equal(theirs,before);

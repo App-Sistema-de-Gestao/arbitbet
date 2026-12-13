@@ -117,9 +117,19 @@ async function safeSync(){
   setBaseline(remote);
   $('cloudLocal').textContent=resumo(result.estado);
   $('cloudRemote').textContent=resumo(result.estado)+' · Revisão '+result.revisao;
- }catch(e){if(token===syncRunToken&&uid===currentUid)pauseSync(e.message);}
+ }catch(e){
+  if(token!==syncRunToken||uid!==currentUid)return;
+  // Preservar a referência para repetir a conciliação no próximo ciclo, inclusive
+  // quando o servidor gravou a alteração mas a resposta não chegou.
+  if(['unavailable','deadline-exceeded'].includes(e.code)){
+   info('Conexão temporariamente indisponível. A sincronização tentará novamente.');
+   return;
+  }
+  pauseSync(e.message);
+ }
  finally{syncBusy=false;}
 }
+window.addEventListener('online',()=>{if(syncBaseline)void safeSync();});
 async function aguardarSincronizacaoParaCorrecao(reversao){
  const uid=currentUid,epoch=authEpoch;
  const guard=()=>{if(!uid||uid!==currentUid||epoch!==authEpoch||maintenance()||maintenanceBusy||uploadBusy||autoUploadEnabled)throw Error('Sincronização indisponível. Confira Nuvem antes de continuar.');};
