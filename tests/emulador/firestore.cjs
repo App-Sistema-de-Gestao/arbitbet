@@ -31,7 +31,7 @@ function bundle(){
     const ui=read('firebase-ui.js').replace(/const config = \{[\s\S]*?\};/,'const config={};');
     assert.ok(!ui.includes('arbitbet-v2.firebaseapp.com'));
     const build=require('esbuild').buildSync;
-    const js=build({stdin:{contents:sync.replaceAll('export ','').replaceAll('canonical','canonicalSync')+'\n'+ui.replace(/^import .*$/m,''),
+    const js=build({stdin:{contents:sync.replaceAll('export ','').replaceAll('canonical','canonicalSync')+'\n'+ui.replace(/^import .*$/m,'')+'\nwindow.revisaoTeste=()=>!syncBusy&&syncRevision;',
         resolveDir:path.dirname(require.resolve('firebase/app'))},bundle:true,write:false,platform:'browser'}).outputFiles[0].text;
     return js;
 }
@@ -54,8 +54,8 @@ async function run(){
         assert.deepEqual(await estado(),base);
         console.log('Regras: titular autorizado, anônimo e terceiro bloqueados na leitura e escrita');
         const js=bundle();
-        async function abrir(bloqueado=false){
-            ctx=await chromium.launchPersistentContext(local,{executablePath:process.env.CHROMIUM_PATH,serviceWorkers:'block'});
+        async function abrir(bloqueado=false,perfil=local){
+            ctx=await chromium.launchPersistentContext(perfil,{executablePath:process.env.CHROMIUM_PATH,serviceWorkers:'block'});
             await ctx.route(u=>!(u.origin==='http://127.0.0.1:8989' && (u.pathname.startsWith('/google.firestore.') || u.pathname.startsWith('/v1/'))),r=>{
                 const u=r.request().url();
                 if(u===url)return r.fulfill({body:read('index.html'),contentType:'text/html'});
@@ -144,6 +144,42 @@ async function run(){
         await assert.rejects(updateDoc(alvo,{freebets:[excesso],revisao:8}),/too large|size|limit|maximum|exceed/i);
         assert.deepEqual(await estado(),antes);
         console.log('600 versões acima do limite, gravação rejeitada sem substituir a anterior');
+
+        // Um novo perfil lê o crédito no servidor e registra o uso pela ponte da calculadora.
+        const credito={...salvo.freebets[0],situacao:'Recebida'};
+        await setDoc(alvo,{...base,freebets:[credito],revisao:8});
+        p=await abrir(false,path.join(local,'dispositivo-b'));
+        const aguardar=async revisao=>{
+            await p.waitForFunction(n=>window.revisaoTeste()===n,revisao);
+            assert.equal((await estado()).revisao,revisao);
+        };
+        await p.evaluate(id=>{
+            const linha={casaId:'c',tipoAposta:'BACK',odd:2,comissao:0,pa:false,feito:false};
+            window.arbitbetCalculadoras.registrar([
+                {...linha,mercado:'Crédito',stake:99,freebet:true,freebetId:id},
+                {...linha,mercado:'Cobertura',stake:49.5,freebet:false}
+            ]);
+        },credito.id);
+        await aguardar(9);
+        assert.equal((await estado()).freebets[0].situacao,'Utilizada');
+        for(const [i,r] of ['GREEN','RED'].entries()){
+            await p.evaluate(([i,r])=>{
+                document.getElementById('liquidarId').value=arbitbetCloudBridge.get().entradas[i].id;
+                document.getElementById('liquidarResultado').value=r;
+                document.getElementById('formLiquidar').requestSubmit();
+            },[i,r]);
+            await aguardar(10+i);
+        }
+        const final=await estado();
+        assert.equal(final.freebets[0].resultado,49.5);
+        assert.equal(final.freebets[0].historico.length,3);
+        assert.deepEqual(final.movimentacoes,[]);
+        await ctx.close();
+        p=await abrir(false,path.join(local,'dispositivo-c'));
+        assert.deepEqual((await dados()).freebets,final.freebets);
+        assert.match(await p.textContent('#cardPatrimonio'),/149,50/);
+        assert.deepEqual(erros,[]);
+        console.log('Crédito de 99,00 convertido em 49,50 e recuperado em outro perfil com histórico');
     }finally{
         if(ctx)await ctx.close();
         await env.cleanup();

@@ -96,6 +96,13 @@ async function testar() {
             trecho('function validarEstado','// Somente após')+
             trecho('const canonical=', 'export async function excluirEntradaConfirmada').replace('export function','function')+
             '\nconciliarTresVias',{structuredClone});
+        // Outro dispositivo corrigiu a origem antes de receber a promoção automática.
+        const semPromocao=structuredClone(antes);
+        delete semPromocao.freebets;
+        const corrigida=structuredClone(semPromocao);
+        corrigida.entradas[0].resultado='GREEN';
+        assert.throws(()=>merge(semPromocao,antes,corrigida),/promoção/i);
+        assert.throws(()=>merge(semPromocao,corrigida,antes),/promoção/i);
         const concorrente=structuredClone(uso);
         concorrente.entradas[1].id='outro-uso';
         concorrente.freebets[0].usoId='outro-uso';
@@ -112,6 +119,14 @@ async function testar() {
         assert.match(await page.textContent('#fbLista'),/Conversão líquida · 100%/);
         assert.deepEqual((await dados()).movimentacoes,[]);
         const gravado=await dados();
+        const clienteAntigo=structuredClone(gravado);
+        clienteAntigo.entradas[2].resultado='GREEN';
+        assert.throws(()=>merge(gravado,clienteAntigo,gravado),/liquidação/i);
+        await liquidar(credito.id,'RED');
+        assert.equal((await fb()).resultado,-100);
+        await liquidar(cobertura.id,'GREEN');
+        assert.equal((await fb()).resultado,100);
+        assert.match(await page.textContent('#cardPatrimonio'),/1\.090,00/);
         await page.evaluate(s=>window.arbitbetCloudBridge.replace(s),gravado);
         await page.evaluate(id=>{
             document.getElementById('entradaEditId').value=id;
