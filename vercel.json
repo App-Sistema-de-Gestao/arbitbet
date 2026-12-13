@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node preview.cjs",
   "cleanUrls": true,
   "headers": [
     {

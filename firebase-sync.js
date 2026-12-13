@@ -43,7 +43,7 @@ export async function consultarNuvem({ somenteServidor = false } = {}) {
   return snapshot.exists() ? { existe: true, ...snapshot.data() } : { existe: false, revisao: 0 };
 }
 function validarEstado(estado) {
-  if (!estado || !Array.isArray(estado.casas) || !Array.isArray(estado.entradas) || !Array.isArray(estado.movimentacoes)) {
+  if (!estado || !Array.isArray(estado.casas) || !Array.isArray(estado.entradas) || !Array.isArray(estado.movimentacoes) || (estado.freebets !== undefined && !Array.isArray(estado.freebets))) {
     throw new Error('Dados inválidos: operação cancelada.');
   }
 }
@@ -61,11 +61,15 @@ export async function gravarComConfirmacao(estado, revisaoEsperada, confirmado) 
     if (revisaoAtual !== revisaoEsperada) {
       throw new Error('Há alterações na nuvem. Recarregue e compare os dados antes de salvar.');
     }
+    if (atual.exists() && atual.data().freebets?.length && !estado.freebets?.length) {
+      throw Error('Há freebets na nuvem ausentes no navegador. Confira as diferenças antes de enviar.');
+    }
     const revisao = revisaoAtual + 1;
     transaction.set(referencia, {
       versaoEsquema: 1, revisao, atualizadoEm: new Date().toISOString(),
       casas: structuredClone(estado.casas),
       entradas: structuredClone(estado.entradas),
+      freebets: structuredClone(estado.freebets ?? []),
       movimentacoes: structuredClone(estado.movimentacoes)
     });
     return revisao;
@@ -83,14 +87,14 @@ export async function mesclarSemPerdas(local) {
     validarEstado(atual);
     const combinado = {};
     let houveInclusao = false;
-    for (const campo of ['casas','entradas','movimentacoes']) {
+    for (const campo of ['casas','entradas','movimentacoes','freebets']) {
       const mapa = new Map();
-      for (const item of atual[campo]) {
+      for (const item of atual[campo] ?? []) {
         if (!item?.id || mapa.has(String(item.id))) throw new Error('ID inválido ou duplicado na nuvem: '+campo);
         mapa.set(String(item.id), item);
       }
       const idsLocais = new Set();
-      for (const item of local[campo]) {
+      for (const item of local[campo] ?? []) {
         if (item?.id && idsLocais.has(String(item.id))) throw new Error('ID duplicado no navegador: '+campo);
         if (item?.id) idsLocais.add(String(item.id));
         if (!item?.id) throw new Error('ID inválido no navegador: '+campo);
@@ -104,7 +108,7 @@ export async function mesclarSemPerdas(local) {
       combinado[campo]=Array.from(mapa.values());
     }
     const ids=new Set(combinado.casas.map(c=>c.id));
-    if(combinado.entradas.some(e=>!ids.has(e.casaId))||combinado.movimentacoes.some(m=>!ids.has(m.casaId)))throw new Error('Referências inválidas; sincronização cancelada.');
+    if(combinado.freebets.some(f=>!ids.has(f.casaId))||combinado.entradas.some(e=>!ids.has(e.casaId))||combinado.movimentacoes.some(m=>!ids.has(m.casaId)))throw new Error('Referências inválidas; sincronização cancelada.');
     if (!houveInclusao && snap.exists()) return {estado:combinado,revisao:atual.revisao||0,semAlteracoes:true};
     const revisao=(atual.revisao||0)+1;
     tx.set(ref,{...combinado,revisao,versaoEsquema:1,atualizadoEm:new Date().toISOString()});
@@ -137,13 +141,13 @@ export async function conciliar99play(local) {
     validarEstado(cloud);
     if(cloud.entradas.length!==33||local.entradas.length!==35)throw Error('Quantidades inesperadas: exige 33 apostas na nuvem e 35 no navegador.');
     const resultado={};
-    for(const campo of ['casas','entradas','movimentacoes']){
+    for(const campo of ['casas','entradas','movimentacoes','freebets']){
       const map=items=>{
         const m=new Map();
         for(const x of items){if(!x?.id||m.has(String(x.id)))throw Error('ID inválido ou repetido em '+campo);m.set(String(x.id),x);}
         return m;
       };
-      const nuvem=map(cloud[campo]),navegador=map(local[campo]);
+      const nuvem=map(cloud[campo] ?? []),navegador=map(local[campo] ?? []);
       if(campo!=='entradas'){
         if(nuvem.size!==navegador.size||[...nuvem].some(([id,x])=>!navegador.has(id)||chave(x)!==chave(navegador.get(id))))throw Error('Diferenças inesperadas em '+campo+'.');
       }else{
@@ -164,7 +168,7 @@ export async function conciliar99play(local) {
           if(!navegador.has(id)||chave(x)!==chave(navegador.get(id)))throw Error('Outra aposta divergente: '+id);
         }
       }
-      resultado[campo]=local[campo].map(x=>structuredClone(x));
+      resultado[campo]=(local[campo] ?? []).map(x=>structuredClone(x));
     }
     const casas=new Set(resultado.casas.map(x=>x.id));
     if(resultado.entradas.some(x=>!casas.has(x.casaId))||resultado.movimentacoes.some(x=>!casas.has(x.casaId)))throw Error('Referência de casa inválida.');
@@ -186,11 +190,15 @@ function indexar(items,campo){
  return m;
 }
 export function conciliarTresVias(base,local,cloud){
+ validarEstado(base); validarEstado(local); validarEstado(cloud);
  const result={};
- for(const campo of ['casas','entradas','movimentacoes']){
-  const b=indexar(base[campo],campo),l=indexar(local[campo],campo),r=indexar(cloud[campo],campo);
+ for(const campo of ['casas','entradas','movimentacoes','freebets']){
+  if(campo==="freebets" && base.freebets?.length && (local.freebets===undefined || cloud.freebets===undefined)) throw Error("Freebets ausentes em uma cópia. Sincronização pausada.");
+  const b=indexar(base[campo] ?? [],campo),l=indexar(local[campo] ?? [],campo),r=indexar(cloud[campo] ?? [],campo);
   const merged=new Map();
-  for(const id of new Set([...b.keys(),...l.keys(),...r.keys()])){
+  // Conservar a ordem remota das freebets para evitar novas revisões por mera permutação.
+  const ids=campo==='freebets' ? [...r.keys(),...l.keys(),...b.keys()] : [...b.keys(),...l.keys(),...r.keys()];
+  for(const id of new Set(ids)){
    const before=b.get(id),mine=l.get(id),theirs=r.get(id);
    if(before && !mine && theirs)throw Error('Exclusão detectada em '+campo+'/'+id+'. Sincronização pausada.');
    const localChanged=!equal(mine,before),cloudChanged=!equal(theirs,before);
@@ -201,7 +209,7 @@ export function conciliarTresVias(base,local,cloud){
   result[campo]=[...merged.values()];
  }
  const casas=new Set(result.casas.map(x=>x.id));
- if(result.entradas.some(x=>!casas.has(x.casaId))||result.movimentacoes.some(x=>!casas.has(x.casaId)))throw Error('Referências inválidas. Sincronização pausada.');
+ if(result.freebets.some(f=>!casas.has(f.casaId))||result.entradas.some(x=>!casas.has(x.casaId))||result.movimentacoes.some(x=>!casas.has(x.casaId)))throw Error('Referências inválidas. Sincronização pausada.');
  return result;
 }
 export async function excluirEntradaConfirmada(entrada, confirmado){
@@ -224,10 +232,10 @@ export async function desfazerAcaoConfirmada(anterior, esperado, revisaoEsperada
   const snap=await tx.get(ref);
   if(auth?.currentUser?.uid!==uid||!snap.exists())throw Error('Conta ou nuvem indisponível.');
   const cloud=snap.data();
-  if(cloud.revisao!==revisaoEsperada||['casas','entradas','movimentacoes'].some(campo=>!equal(cloud[campo],esperado[campo]))){
+  if(cloud.revisao!==revisaoEsperada||['casas','entradas','movimentacoes','freebets'].some(campo=>!equal(cloud[campo] ?? [],esperado[campo] ?? []))){
    throw Error('Os dados na nuvem mudaram. Confira as diferenças antes de desfazer.');
   }
-  const next={...cloud,casas:anterior.casas,entradas:anterior.entradas,movimentacoes:anterior.movimentacoes,
+  const next={...cloud,casas:anterior.casas,entradas:anterior.entradas,movimentacoes:anterior.movimentacoes,freebets:anterior.freebets ?? [],
    revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
   tx.set(ref,next);
   return next.revisao;
@@ -246,7 +254,7 @@ export async function sincronizarTresVias(base,local,revisaoBase){
   const cloud=snap.data();validarEstado(cloud);
   if(!Number.isInteger(cloud.revisao)||cloud.revisao<revisaoBase)throw Error('Revisão remota inconsistente.');
   const merged=conciliarTresVias(base,local,cloud);
-  const changed=['casas','entradas','movimentacoes'].some(k=>!equal(merged[k],cloud[k]));
+  const changed=['casas','entradas','movimentacoes','freebets'].some(k=>!equal(merged[k],cloud[k] ?? []));
   if(!changed)return {estado:merged,revisao:cloud.revisao,semAlteracoes:true};
   const revisao=cloud.revisao+1;
   if(auth?.currentUser?.uid!==uid)throw Error('Conta Firebase mudou antes da gravação.');
