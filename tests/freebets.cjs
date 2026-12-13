@@ -15,6 +15,7 @@ const entrada = (id, stake, odd, extra = {}) => ({
 
 async function testar() {
     const html = await readFile(path.join(__dirname, '../index.html'), 'utf8');
+    const tailwind = process.env.TAILWIND_PATH ? await readFile(process.env.TAILWIND_PATH,'utf8') : 'window.tailwind = {};';
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     try {
         const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -23,7 +24,7 @@ async function testar() {
             const url = route.request().url();
             if (url === baseUrl) return route.fulfill({ contentType: 'text/html', body: html });
             if (url === 'https://cdn.tailwindcss.com/') {
-                return route.fulfill({ contentType: 'text/javascript', body: 'window.tailwind = {};' });
+                return route.fulfill({ contentType: 'text/javascript', body: tailwind });
             }
             return route.abort();
         });
@@ -70,6 +71,7 @@ async function testar() {
         assert.equal(atual.freebets[0].historico.length,4);
         assert.equal(atual.freebets[0].origemId,'origem');
         await page.reload();
+        await page.addStyleTag({ content: "#loginOverlay{display:none!important}" });
         assert.deepEqual(await dados(),atual);
         const outra = {...atual.freebets[0], id:'outra', descricao:'Vencida', historico:[],
             situacao:'Recebida',resultado:null,vencimento:'2026-12-05'};
@@ -85,6 +87,19 @@ async function testar() {
         await importar({...atual,freebets:[...atual.freebets,outra]});
         await page.evaluate(()=>document.querySelector('[data-nav="sec-freebets"]').click());
         assert.match((await cards())[3],/100,00/);
+        if (process.env.TAILWIND_PATH) {
+            for (const width of [320,360,768,1024,1366]) {
+                await page.setViewportSize({width,height:800});
+                const descricao = page.locator('#fbLista > div > div:first-child').first();
+                assert.ok((await descricao.boundingBox()).width>=150, 'Descrição estreita em '+width);
+                await editar();
+                for (const seletor of ['#fbLista','#fbDialog','#fbFiltros']) {
+                    assert.ok(await page.locator(seletor).evaluate(el=>el.scrollWidth<=el.clientWidth),
+                        seletor+' ultrapassou a largura em '+width);
+                }
+                await page.click('#fbCancelar');
+            }
+        }
         await page.selectOption('#fbFiltros [name=ordem]','+vencimento');
         assert.match(await page.locator('#fbLista > div').first().innerText(),/Vencida/);
         await page.fill('#fbFiltros [name=de]','2026-12-06');
@@ -93,13 +108,30 @@ async function testar() {
         assert.equal(await page.locator('#fbLista button').count(),0);
         assert.deepEqual(erros,[]);
 
-        // Apenas funções puras, sem carregar SDK ou credenciais.
+        // Nenhum SDK é carregado. A transação opera em uma cópia fictícia em memória.
         const src = await readFile(path.join(__dirname,'../firebase-sync.js'),'utf8');
-        const trecho = (a,b)=>src.slice(src.indexOf(a),src.indexOf(b));
-        const merge = require('node:vm').runInNewContext(
-            trecho('function validarEstado','// Somente após')+
-            trecho('const canonical=', 'export async function excluirEntradaConfirmada').replace('export function','function')+
-            '\nconciliarTresVias',{structuredClone});
+        let remoto = structuredClone({...legado,revisao:1});
+        let gravacoes = 0;
+        const transacao = {
+            get: async () => ({exists:()=>true,data:()=>structuredClone(remoto)}),
+            set: (_,novo) => { remoto=structuredClone(novo); gravacoes++; }
+        };
+        const modulo = src.slice(src.indexOf('let auth, db;'),src.indexOf('export function testarConciliacaoEmMemoria'))
+            .replaceAll('export ','');
+        const {merge,sync,desfazer} = require('node:vm').runInNewContext(modulo+
+            '\nauth={currentUser:{uid:"simulado"}}; db={};'+
+            '({merge:conciliarTresVias,sync:sincronizarTresVias,desfazer:desfazerAcaoConfirmada})',
+            {structuredClone,doc:()=> 'simulado',runTransaction:(_,operacao)=>operacao(transacao)});
+        await sync(legado,atual,1);
+        assert.deepEqual(remoto.freebets,atual.freebets);
+        assert.equal((await sync(atual,atual,2)).semAlteracoes,true);
+        assert.equal(gravacoes,1);
+        await assert.rejects(desfazer(legado,atual,1,true),/mudaram/);
+        assert.equal(gravacoes,1);
+        await desfazer(legado,atual,2,true);
+        assert.deepEqual(remoto.freebets,[]);
+        assert.deepEqual(remoto.entradas,legado.entradas);
+        assert.equal(remoto.revisao,3);
         assert.equal(merge(legado,atual,{...legado,freebets:[outra]}).freebets.length,2);
         assert.throws(()=>merge(legado,atual,{...legado,freebets:[{...atual.freebets[0],resultado:10}]}),/concorrente/);
         assert.throws(()=>merge(atual,atual,legado),/ausentes/);
