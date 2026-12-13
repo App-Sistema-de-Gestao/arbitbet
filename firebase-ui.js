@@ -1,5 +1,5 @@
 // Interface experimental da nuvem: somente branch feature/firebase-sync-testes.
-import { testarExclusoesLaboratorio, corrigirMovimentacaoConfirmada, desfazerAcaoConfirmada, gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
+import { conciliarTresVias, testarExclusoesLaboratorio, corrigirMovimentacaoConfirmada, desfazerAcaoConfirmada, gravarMigracaoControlada, configurarFirebase, entrar, sair, recuperarSenha, excluirEntradaConfirmada, consultarNuvem, gravarComConfirmacao, mesclarSemPerdas, sincronizarTresVias, testarConciliacaoEmMemoria, consultarLaboratorio, executarLaboratorio, enviarEventosLaboratorio, conciliar99play, observarUsuario, testeFinanceiroIsolado, homologarFinanceiroIsolado, testarConcorrenciaHomologacao, capturarBaseConcorrenciaReal, enviarConcorrenciaReal } from './firebase-sync.js';
 
 const config = {
   apiKey: 'AIzaSyD-PNK3A4AoMhqNaj2yEgz_rjjyFBhhj1I',
@@ -87,6 +87,7 @@ function setBaseline(data){
  if(!valid(data)||!Number.isInteger(data.revisao))return;
  syncBaseline=copiarRegistros(data);
  syncRevision=data.revisao;
+ try{localStorage.removeItem(chavePendenciaFB(currentUid));}catch{}
 }
 function pauseSync(message){
  stopSafeSync();
@@ -749,8 +750,39 @@ async function uploadCloudImpl(){
  try{info('Verificando revisão e gravando...');const revision=await gravarComConfirmacao(local,remote?.revisao??0,true);info('Enviado com sucesso (revisão '+revision+').');await refresh();}
  catch(e){info('Envio NÃO concluído: '+e.message+' Atualize a consulta antes de tentar novamente.');}
 }
+// Só retomar alterações de freebets feitas durante uma sessão já conciliada.
+const chavePendenciaFB=uid=>'arbitbet_freebets_pending_v1:'+uid;
+function guardarPendenciaFB(){
+ const local=window.arbitbetCloudBridge.get();
+ const chave=chavePendenciaFB(currentUid);
+ try{
+  if(!local.freebets?.length || !sameState({...local,freebets:syncBaseline.freebets},syncBaseline)
+     || sameState(local,syncBaseline)){
+   localStorage.removeItem(chave);
+   return;
+  }
+  localStorage.setItem(chave,JSON.stringify({
+   revisao:syncRevision, anterior:syncBaseline.freebets??[], atual:local.freebets
+  }));
+ }catch{
+  info('Não foi possível salvar a referência para retomada. Mantenha o app aberto até sincronizar.');
+ }
+}
+function basePendenteFB(uid,local,cloud){
+ try{
+  const pendente=JSON.parse(localStorage.getItem(chavePendenciaFB(uid)));
+  if(!pendente || !Number.isInteger(pendente.revisao) || pendente.revisao<1 ||
+     pendente.revisao>cloud.revisao || !Array.isArray(pendente.anterior) ||
+     !local.freebets?.length || stable(local.freebets)!==stable(pendente.atual) ||
+     !sameState({...local,freebets:cloud.freebets},cloud))return null;
+  const base={...local,freebets:pendente.anterior};
+  // Se houver conflito, manter a conferência manual e o backup do fluxo de login.
+  conciliarTresVias(base,local,cloud);
+  return {base,revisao:pendente.revisao};
+ }catch{return null;}
+}
 window.addEventListener('arbitbet:local-change',()=>{
- if(syncBaseline)void safeSync();
+ if(syncBaseline){guardarPendenciaFB();void safeSync();}
 });
 // Login único: não iniciar sincronização antes de validar a conta e os dados locais.
 function start(){
@@ -777,7 +809,7 @@ function start(){
   try{
    const owner=localStorage.getItem(ownerKey);
    if(owner&&owner!==user.uid){status.textContent='Este navegador contém dados vinculados a outra conta. Entre com a conta original. Nenhum dado foi alterado.';return;}
-   const data=await consultarNuvem();if(!active())return;
+   const data=await consultarNuvem({somenteServidor:true});if(!active())return;
    if(!data.existe||!valid(data))throw Error('Não há dados financeiros válidos na nuvem para esta conta.');
    const local=window.arbitbetCloudBridge.get();
    const empty=!local.casas.length&&!local.entradas.length&&!local.movimentacoes.length&&!local.freebets?.length;
@@ -792,6 +824,15 @@ function start(){
    if(maintenance()){unlock(data);return;}
     if(empty){window.arbitbetCloudBridge.replace(copiarRegistros(data));unlock(data);return;}
    if(sameState(local,data)){unlock(data);return;}
+   const pendente=owner===user.uid && basePendenteFB(user.uid,local,data);
+   if(pendente){
+    const resultado=await sincronizarTresVias(pendente.base,local,pendente.revisao);
+    if(!active())return;
+    if(!sameState(local,window.arbitbetCloudBridge.get()))throw Error('Dados locais alterados durante a retomada.');
+    window.arbitbetCloudBridge.replace(resultado.estado);
+    unlock({...resultado.estado,revisao:resultado.revisao,existe:true});
+    return;
+   }
    if(owner===user.uid&&temUmaMovimentacaoPendente(local,data)){
     unlock(data);
     info('Uma movimentação só existe neste navegador. Você pode excluí-la pelo histórico ou conferir as diferenças em Nuvem. Nenhum dado foi enviado.');
