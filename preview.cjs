@@ -3,6 +3,9 @@ const fs = require('node:fs');
 fs.mkdirSync('public',{recursive:true});
 for(const nome of ['calculadoras.html','icon-192.png','icon-512.png','manifest.webmanifest']) fs.copyFileSync(nome,'public/'+nome);
 if (process.env.VERCEL_ENV === 'production') {
+    fs.mkdirSync('public/preparacao',{recursive:true});
+    const revisao = 'preparacao/bets365-neudson-revisao.json';
+    fs.copyFileSync(revisao,'public/'+revisao);
     for (const nome of ['index.html','firebase-ui.js','firebase-sync.js','sw.js']) {
         fs.copyFileSync(nome,'public/'+nome);
     }
