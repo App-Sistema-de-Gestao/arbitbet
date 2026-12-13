@@ -245,6 +245,15 @@
 #listaCasas .casa-com-logo::before{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--logo);background-repeat:no-repeat;background-position:right 8px center;background-size:auto 85%;opacity:var(--opacity);mask-image:linear-gradient(90deg,transparent 15%,black 75%);pointer-events:none;border-radius:inherit}
 #listaCasas .logo-contida::before{inset:7.5% 8px 7.5% 0;background-position:right center;background-size:contain}
 </style>
+<style>
+#sec-freebets :is(input,select,textarea) {
+    display:block; width:100%; min-width:0; margin-top:4px; padding:8px;
+    color:#e2e8f0; background:#0b0e14; border:1px solid #263042; border-radius:12px; color-scheme:dark;
+}
+#sec-freebets label {min-width:0}
+#fbDialog::backdrop {background:rgba(0,0,0,.7)}
+#fbHistorico {white-space:pre-line}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -302,14 +311,14 @@
     <div id="drawerBackdrop" class="fixed inset-0 bg-black/70 z-40 hidden"></div>
     <aside id="drawer" class="fixed inset-y-0 left-0 z-50 w-72 bg-darkbg border-r border-emerald-500/40 p-5 shadow-2xl transition-transform duration-200 -translate-x-full overflow-y-auto">
       <div class="flex justify-between items-center mb-6"><strong class="text-neonGreen text-lg">☰ ARBITBET</strong><button id="closeDrawer" aria-label="Fechar menu" class="text-white text-xl">✕</button></div>
-      <nav class="flex flex-col gap-3 text-sm"><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">VISÃO GERAL</div><a data-nav="sec-resumo" href="#sec-resumo" title="Painel Geral" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-chart-line w-4"></i><span class="">Painel Geral</span></a><a data-nav="sec-casas" href="#sec-casas" title="Minhas contas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-wallet w-4"></i><span class="">Minhas contas</span></a><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">REGISTROS</div><a data-nav="sec-calculadoras" href="#sec-calculadoras" title="Calculadoras" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-calculator w-4"></i><span class="">Calculadoras</span></a><a data-nav="sec-entradas" href="#sec-entradas" title="Entradas diversas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-list-ul w-4"></i><span class="">Entradas diversas</span></a><a data-nav="sec-arbitragens" href="#sec-arbitragens" title="Arbitragens" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-arrow-right-arrow-left w-4"></i><span class="">Arbitragens</span></a><a data-nav="sec-duplogreen" href="#sec-duplogreen" title="Duplo Green" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-check-double w-4"></i><span class="">Duplo Green</span></a></nav>
+      <nav class="flex flex-col gap-3 text-sm"><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">VISÃO GERAL</div><a data-nav="sec-resumo" href="#sec-resumo" title="Painel Geral" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-chart-line w-4"></i><span class="">Painel Geral</span></a><a data-nav="sec-casas" href="#sec-casas" title="Minhas contas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-wallet w-4"></i><span class="">Minhas contas</span></a><div class=" text-[10px] uppercase text-slate-500 px-3 mt-3">REGISTROS</div><a data-nav="sec-calculadoras" href="#sec-calculadoras" title="Calculadoras" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-calculator w-4"></i><span class="">Calculadoras</span></a><a data-nav="sec-entradas" href="#sec-entradas" title="Entradas diversas" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-list-ul w-4"></i><span class="">Entradas diversas</span></a><a data-nav="sec-arbitragens" href="#sec-arbitragens" title="Arbitragens" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-arrow-right-arrow-left w-4"></i><span class="">Arbitragens</span></a><a data-nav="sec-duplogreen" href="#sec-duplogreen" title="Duplo Green" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-check-double w-4"></i><span class="">Duplo Green</span></a><a data-nav="sec-freebets" href="#sec-freebets" title="Controle de Freebets" class="drawer-link text-slate-300 text-sm"><i class="fa-solid fa-ticket w-4"></i><span class="">Controle de Freebets</span></a></nav>
       <div class="mt-7 border-t border-darkborder pt-5 space-y-3 text-xs text-slate-300"><p><strong>Sobre:</strong> Arbitbet — controle pessoal de apostas e arbitragem.</p><p><strong>Resultados:</strong> pendente, GREEN, GREEN PA, MEIO GREEN, RED, MEIO RED, REEMBOLSO e CASHOUT.</p><p><strong>Dados:</strong> armazenados neste navegador. Faça backups frequentes.</p><p><strong>Segurança:</strong> senha local não substitui login seguro em servidor.</p></div>
     </aside>
     <!-- Layout Principal -->
     <div class="flex-1 flex flex-col md:flex-row">
         <!-- Menu Lateral (PC) -->
         <aside id="desktopSidebar" aria-label="Navegação principal" class="hidden md:flex w-16 bg-darkbg border-r border-darkborder flex-col justify-between p-2 shrink-0 transition-[width,padding] duration-200">
-            <nav class="space-y-1.5"><div class="sidebar-label hidden text-[10px] uppercase text-slate-500 px-3 mt-3">VISÃO GERAL</div><a data-nav="sec-resumo" href="#sec-resumo" title="Painel Geral" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-chart-line w-4"></i><span class="sidebar-label hidden">Painel Geral</span></a><a data-nav="sec-casas" href="#sec-casas" title="Minhas contas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-wallet w-4"></i><span class="sidebar-label hidden">Minhas contas</span></a><div class="sidebar-label hidden text-[10px] uppercase text-slate-500 px-3 mt-3">REGISTROS</div><a data-nav="sec-calculadoras" href="#sec-calculadoras" title="Calculadoras" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-calculator w-4"></i><span class="sidebar-label hidden">Calculadoras</span></a><a data-nav="sec-entradas" href="#sec-entradas" title="Entradas diversas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-list-ul w-4"></i><span class="sidebar-label hidden">Entradas diversas</span></a><a data-nav="sec-arbitragens" href="#sec-arbitragens" title="Arbitragens" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-arrow-right-arrow-left w-4"></i><span class="sidebar-label hidden">Arbitragens</span></a><a data-nav="sec-duplogreen" href="#sec-duplogreen" title="Duplo Green" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-check-double w-4"></i><span class="sidebar-label hidden">Duplo Green</span></a></nav>
+            <nav class="space-y-1.5"><div class="sidebar-label hidden text-[10px] uppercase text-slate-500 px-3 mt-3">VISÃO GERAL</div><a data-nav="sec-resumo" href="#sec-resumo" title="Painel Geral" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-chart-line w-4"></i><span class="sidebar-label hidden">Painel Geral</span></a><a data-nav="sec-casas" href="#sec-casas" title="Minhas contas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-wallet w-4"></i><span class="sidebar-label hidden">Minhas contas</span></a><div class="sidebar-label hidden text-[10px] uppercase text-slate-500 px-3 mt-3">REGISTROS</div><a data-nav="sec-calculadoras" href="#sec-calculadoras" title="Calculadoras" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-calculator w-4"></i><span class="sidebar-label hidden">Calculadoras</span></a><a data-nav="sec-entradas" href="#sec-entradas" title="Entradas diversas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-list-ul w-4"></i><span class="sidebar-label hidden">Entradas diversas</span></a><a data-nav="sec-arbitragens" href="#sec-arbitragens" title="Arbitragens" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-arrow-right-arrow-left w-4"></i><span class="sidebar-label hidden">Arbitragens</span></a><a data-nav="sec-duplogreen" href="#sec-duplogreen" title="Duplo Green" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-check-double w-4"></i><span class="sidebar-label hidden">Duplo Green</span></a><a data-nav="sec-freebets" href="#sec-freebets" title="Controle de Freebets" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-darkcard text-slate-300 text-sm"><i class="fa-solid fa-ticket w-4"></i><span class="sidebar-label hidden">Controle de Freebets</span></a></nav>
 
             <div class="sidebar-label hidden p-3.5 rounded-xl bg-voidbg border border-emerald-500/25 space-y-2">
                 <div class="flex items-center justify-between text-xs">
@@ -581,6 +590,48 @@
                     </table>
                 </div><div id="paginacaoArbitragensDG" class="flex gap-2 items-center flex-wrap mt-4"></div></section>
             <!-- 5. Tabela de Entradas Recentes -->
+<section id="sec-freebets" class="neon-card rounded-2xl p-4 sm:p-5 text-xs text-slate-400" style="display:none">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-bold text-white"><i class="fa-solid fa-ticket text-sky-300"></i> Controle de Freebets</h2>
+        <button id="fbNova" class="bg-neonGreen text-black font-bold rounded-xl px-4 py-2">+ Nova freebet</button>
+    </div>
+    <div id="fbCards" class="grid grid-cols-2 xl:grid-cols-5 gap-3 mt-4"></div>
+    <p class="my-3">Valores nominais não compõem o saldo. O resultado líquido informado nas liquidações é apenas para consulta e não gera lançamentos.</p>
+    <form id="fbFiltros" class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+        <label>Casa e titular<select name="casaId"></select></label>
+        <label>Situação<select name="situacao"></select></label>
+        <label>Registro de<input type="date" name="inicio"></label>
+        <label>Registro até<input type="date" name="fim"></label>
+        <label>Vencimento de<input type="date" name="de"></label>
+        <label>Vencimento até<input type="date" name="ate"></label>
+        <label>Ordenar por<select name="ordem">
+            <option value="-registro">Registro mais recente</option><option value="+registro">Registro mais antigo</option>
+            <option value="+vencimento">Vencimento mais próximo</option><option value="-vencimento">Vencimento mais distante</option>
+        </select></label>
+        <button type="reset" class="border border-darkborder rounded-xl py-2 text-slate-200">Limpar filtros</button>
+    </form>
+    <div id="fbLista" class="mt-4 divide-y divide-slate-800"></div>
+    <dialog id="fbDialog" class="bg-darkcard border border-darkborder rounded-2xl p-5 text-slate-300 m-auto w-full max-w-xl">
+        <form id="fbCadastro" class="grid grid-cols-2 gap-3">
+            <h3 class="col-span-2 font-bold text-base text-white"></h3>
+            <label class="col-span-2">Identificador<input name="id" readonly></label>
+            <label class="col-span-2">Casa e titular<select name="casaId" required></select></label>
+            <label class="col-span-2">Descrição da promoção<input name="descricao" required maxlength="200" pattern=".*\S.*"></label>
+            <label>Valor nominal (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label>
+            <label>Condição<select name="condicao"></select></label>
+            <label class="col-span-2">Operação de origem<select name="origemId"></select></label>
+            <label>Registro<input type="date" name="registro" required></label>
+            <label>Recebimento<input type="date" name="recebimento"></label>
+            <label>Vencimento<input type="date" name="vencimento"></label>
+            <label>Situação<select name="situacao"></select></label>
+            <label class="col-span-2">Resultado líquido realizado (R$)<input name="resultado" type="number" step="0.01"></label>
+            <label class="col-span-2">Observações<textarea name="obs" maxlength="2000"></textarea></label>
+            <details class="col-span-2 break-words"><summary class="cursor-pointer">Histórico de alterações</summary><div id="fbHistorico"></div></details>
+            <button type="button" id="fbCancelar" class="rounded-xl border border-darkborder py-2">Cancelar</button>
+            <button class="bg-neonGreen text-black font-bold rounded-xl py-2">Salvar</button>
+        </form>
+    </dialog>
+</section>
             <section id="sec-entradas" class="neon-card rounded-2xl p-4 sm:p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
@@ -956,7 +1007,159 @@
                 return estado.casas.find((c) => c.id === id) || { nome: 'Casa Removida', conta: 'Conta', bancaInicial: 0 };
             }
 
+            const filtrosFB = document.getElementById('fbFiltros');
+            const cadastroFB = document.getElementById('fbCadastro');
+            const dialogFB = document.getElementById('fbDialog');
+            const camposFB = cadastroFB.elements;
+            const coresFB = {
+                'Prevista':'text-neonAmber', 'Recebida':'text-cyan-300', 'Utilizada':'text-purple-400',
+                'Liquidada':'text-neonGreen', 'Expirada':'text-neonRed', 'Não concedida':'text-slate-400'
+            };
+            const condicoesFB = ['Se perder','Sempre','Recebimento manual'];
+            const contaFB = c => c.nome+' · '+c.conta;
+            const dataFB = d => d ? d.split('-').reverse().join('/') : '—';
+            let originalFB;
+
+            function validarFreebets({freebets = [], casas}) {
+                const ids = new Set();
+                const data = d => typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+                    Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+                const dinheiro = n => typeof n==='number' && Number.isSafeInteger(Math.round(n*100)) && Math.round(n*100)/100===n;
+                function valida(f) {
+                    return f && Object.hasOwn(coresFB,f.situacao) && condicoesFB.includes(f.condicao) &&
+                        ['id','descricao','casaId','origemId','obs','alteradoEm'].every(k=>typeof f[k]==='string') &&
+                        f.id && f.descricao.trim() && dinheiro(f.valor) && f.valor>0 &&
+                        data(f.registro) && (f.recebimento==='' || data(f.recebimento)) &&
+                        (f.vencimento==='' || (data(f.vencimento) && f.vencimento>=f.recebimento)) &&
+                        (f.situacao==='Liquidada' ? dinheiro(f.resultado) : f.resultado===null);
+                }
+                if (!Array.isArray(freebets)) throw Error('Lista de freebets inválida.');
+                for (const f of freebets) {
+                    if (!valida(f) || ids.has(f.id) || !casas.some(c=>c.id===f.casaId) ||
+                        !Array.isArray(f.historico) || !f.historico.every(h=>valida(h) && h.id===f.id && !('historico' in h)))
+                        throw Error('Confira os dados da freebet, a conta e as datas de recebimento e vencimento.');
+                    ids.add(f.id);
+                }
+            }
+
+            function opcoesFB(select, opcoes, inicial) {
+                const anterior = select.value;
+                select.replaceChildren();
+                if (inicial) select.add(new Option(inicial,''));
+                for (const [id,nome] of opcoes) select.add(new Option(nome,id));
+                if ([...select.options].some(o=>o.value===anterior)) select.value=anterior;
+            }
+            const situacoesFB = Object.keys(coresFB).map(s=>[s,s]);
+            opcoesFB(filtrosFB.elements.situacao,situacoesFB,'Todas');
+            opcoesFB(camposFB.situacao,situacoesFB);
+            opcoesFB(camposFB.condicao,condicoesFB.map(s=>[s,s]));
+            function contasFB() {
+                return estado.casas.map(c=>[c.id,contaFB(c)]);
+            }
+            function renderizarFreebets() {
+                const contas = new Map(contasFB());
+                opcoesFB(filtrosFB.elements.casaId,contas,'Todas');
+                const q = Object.fromEntries(new FormData(filtrosFB));
+                const hoje = dataLocal();
+                const situacao = f => f.situacao==='Recebida' && f.vencimento && f.vencimento<hoje ? 'Expirada' : f.situacao;
+                const intervalo = (d,a,b) => (!a || d>=a) && (!b || (d && d<=b));
+                const chave = q.ordem.slice(1);
+                const lista = (estado.freebets ?? []).filter(f=>
+                    (!q.casaId || f.casaId===q.casaId) && (!q.situacao || situacao(f)===q.situacao) &&
+                    intervalo(f.registro,q.inicio,q.fim) && intervalo(f.vencimento,q.de,q.ate)
+                ).sort((a,b)=> {
+                    if (!a[chave] || !b[chave]) return Number(!a[chave])-Number(!b[chave]);
+                    return a[chave].localeCompare(b[chave])*(q.ordem[0]==='-'?-1:1);
+                });
+                const indicadores = [['Prevista','Previstas'],['Recebida','Disponíveis'],['Utilizada','Utilizadas'],
+                    ['Expirada','Expiradas'],['Liquidada','Resultado realizado']];
+                document.getElementById('fbCards').innerHTML = indicadores.map(([s,nome])=>{
+                    const grupo = lista.filter(f=>situacao(f)===s);
+                    const centavos = grupo.reduce((total,f)=>total+Math.round(100*(s==='Liquidada'?f.resultado:f.valor)),0);
+                    return `<div class="rounded-xl bg-voidbg border border-darkborder p-3">${nome} · ${grupo.length}
+                        <strong class="block text-base mt-1 ${coresFB[s]}">${formatBRL(centavos/100)}</strong></div>`;
+                }).join('');
+                const painel = document.getElementById('fbLista');
+                painel.textContent = lista.length ? '' : 'Nenhuma freebet encontrada.';
+                for (const f of lista) {
+                    const linha = document.createElement('div');
+                    const s = situacao(f);
+                    linha.className='flex flex-wrap gap-3 items-center py-4';
+                    linha.innerHTML=`<div class="flex-1 min-w-0 break-words"><strong class="text-white">${escapeHtml(f.descricao)}</strong>
+                        <div>${escapeHtml(contas.get(f.casaId))}</div></div>
+                        <div>Registro · ${dataFB(f.registro)}<br>Vencimento · ${dataFB(f.vencimento)}</div>
+                        <div class="text-right">Nominal · ${formatBRL(f.valor)}<br>${s==='Liquidada'?'Realizado · '+formatBRL(f.resultado):''}</div>
+                        <strong class="${coresFB[s]}">${s}</strong>
+                        <button class="rounded-xl border border-darkborder text-white px-3 py-2">Ver / editar</button>`;
+                    linha.querySelector('button').onclick=()=>abrirFreebet(f);
+                    painel.append(linha);
+                }
+            }
+            function atualizarResultadoFB() {
+                const liquidada = camposFB.situacao.value==='Liquidada';
+                camposFB.resultado.parentElement.hidden=!liquidada;
+                camposFB.resultado.required=liquidada;
+            }
+            function atualizarOrigensFB() {
+                const opcoes = estado.entradas.filter(e=>e.casaId===camposFB.casaId.value)
+                    .map(e=>[e.id,e.data+' · '+e.mercado+' · '+e.id]);
+                if (originalFB?.origemId && originalFB.casaId===camposFB.casaId.value && !opcoes.some(([id])=>id===originalFB.origemId))
+                    opcoes.push([originalFB.origemId,'Origem removida · '+originalFB.origemId]);
+                opcoesFB(camposFB.origemId,opcoes,'Sem operação vinculada');
+            }
+            function abrirFreebet(f) {
+                if (!estado.casas.length) return mostrarFeedback('Cadastre uma casa e titular antes de registrar a freebet.');
+                originalFB=f;
+                cadastroFB.reset();
+                cadastroFB.querySelector('h3').textContent=f?'Consultar e editar freebet':'Nova freebet';
+                opcoesFB(camposFB.casaId,contasFB(),'Selecione uma conta');
+                camposFB.casaId.value=f?.casaId ?? '';
+                atualizarOrigensFB();
+                const dados = f ?? {id:crypto.randomUUID(),registro:dataLocal()};
+                for (const campo of cadastroFB.elements) if (campo.name) campo.value=dados[campo.name] ?? campo.value;
+                atualizarResultadoFB();
+                document.getElementById('fbHistorico').textContent = f?.historico.length ?
+                    [...f.historico].reverse().map(h=>[
+                        new Date(h.alteradoEm).toLocaleString('pt-BR'),h.situacao,h.descricao,formatBRL(h.valor),
+                        new Map(contasFB()).get(h.casaId) || h.casaId,h.condicao,'Origem '+(h.origemId||'—'),
+                        'Registro '+dataFB(h.registro),'Recebimento '+dataFB(h.recebimento),'Vencimento '+dataFB(h.vencimento),
+                        'Realizado '+(h.resultado===null?'—':formatBRL(h.resultado)),h.obs
+                    ].join(' · ')).join('\n\n') : 'Sem edições anteriores.';
+                dialogFB.showModal();
+            }
+            document.getElementById('fbNova').onclick=()=>abrirFreebet();
+            document.getElementById('fbCancelar').onclick=()=>dialogFB.close();
+            camposFB.casaId.onchange=atualizarOrigensFB;
+            camposFB.situacao.onchange=atualizarResultadoFB;
+            filtrosFB.oninput=renderizarFreebets;
+            filtrosFB.onreset=()=>setTimeout(renderizarFreebets,0);
+            filtrosFB.onsubmit=e=>e.preventDefault();
+            cadastroFB.onsubmit=e=>{
+                e.preventDefault();
+                const f=Object.fromEntries(new FormData(cadastroFB));
+                const registros=estado.freebets ?? [];
+                if (registros.find(x=>x.id===f.id)!==originalFB) return alert('Registro alterado. Reabra a freebet.');
+                f.valor=Number(f.valor);
+                f.resultado=f.situacao==='Liquidada'?Number(f.resultado):null;
+                f.alteradoEm=new Date().toISOString();
+                f.historico=[];
+                if (originalFB) {
+                    const {historico,...versao}=originalFB;
+                    f.historico=[...historico,versao];
+                }
+                const novo={...estado,freebets:originalFB ? registros.map(x=>x===originalFB?f:x) : [...registros,f]};
+                try {
+                    validarFreebets(novo);
+                    persistirEstado(novo,'acao');
+                } catch (erro) { return alert('Não foi possível salvar. '+erro.message); }
+                dialogFB.close();
+                window.dispatchEvent(new Event('arbitbet:local-change'));
+                renderizarFreebets();
+                mostrarFeedback('Freebet salva.');
+            };
+
             function renderizarTudo() {
+                renderizarFreebets();
                 renderizarCards();
                 renderizarCasas();
                 renderizarFiltrosTabela();
@@ -1501,7 +1704,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 }
             }
             function navegarSecao(id){
-                const sec=['sec-resumo','sec-grafico','sec-calendario','sec-casas','sec-calculadoras','sec-entradas','sec-arbitragens','sec-duplogreen','sec-financas'];
+                const sec=['sec-resumo','sec-grafico','sec-calendario','sec-casas','sec-calculadoras','sec-entradas','sec-arbitragens','sec-duplogreen','sec-freebets','sec-financas'];
                 const alvo=sec.includes(id)?id:'sec-resumo';
                 const painel=['sec-resumo','sec-grafico','sec-calendario'];
                 sec.forEach(s=>{const el=document.getElementById(s);if(el)el.style.display=(alvo==='sec-resumo'?painel.includes(s):(s===alvo||(alvo==='sec-casas'&&s==='sec-financas')))?'':'none'});
@@ -2098,12 +2301,13 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     if(!importado.casas.every(c=>objeto(c)&&validoId(c.id)&&typeof c.nome==='string'&&typeof c.conta==='string'&&validoNumero(Number(c.bancaInicial??0))))throw Error('Dados de casas inválidos.');
                     if(!importado.entradas.every(e=>objeto(e)&&validoId(e.id)&&ids.has(e.casaId)&&validaData(e.data)&&typeof e.mercado==='string'&&validoNumero(e.stake)&&(e.categoria==='RODADAS_GRATIS'?e.stake===0&&e.resultado==='GREEN'&&validoNumero(e.retornoRecebido):Number.isFinite(e.odd)&&e.odd>0)&&[...resultadosComRetorno,'PENDENTE','RED','REEMBOLSO','ANULADA'].includes(e.resultado)&&(!resultadosComRetornoObrigatorio.includes(e.resultado)||validoNumero(e.retornoRecebido))&&(e.retornoRecebido===undefined||validoNumero(e.retornoRecebido))))throw Error('Apostas inválidas ou associadas a casas inexistentes.');
                     if(!importado.movimentacoes.every(m=>objeto(m)&&validoId(m.id)&&ids.has(m.casaId)&&validaData(m.data)&&['DEPOSITO','SAQUE','RODADAS_GRATIS'].includes(m.tipo)&&validoNumero(m.valor)))throw Error('Movimentações inválidas.');
+                    validarFreebets(importado);
                     const totalDep=importado.movimentacoes.filter(m=>m.tipo==='DEPOSITO').reduce((a,m)=>a+m.valor,0);
-                    const aviso='Backup validado: '+importado.casas.length+' casas, '+importado.entradas.length+' apostas e '+importado.movimentacoes.length+' movimentações. Depósitos: '+formatBRL(totalDep)+'.\\n\\nATENÇÃO: esta ação SUBSTITUI os dados deste navegador (não soma nem mescla). Um backup automático dos dados atuais será baixado antes. Deseja continuar?';
+                    const aviso='Backup validado: '+importado.casas.length+' casas, '+importado.entradas.length+' apostas e '+importado.movimentacoes.length+' movimentações e '+(importado.freebets?.length ?? 0)+' freebets. Depósitos: '+formatBRL(totalDep)+'.\\n\\nATENÇÃO: esta ação SUBSTITUI os dados deste navegador (não soma nem mescla). Um backup automático dos dados atuais será baixado antes. Deseja continuar?';
                     if(!confirm(aviso))return;
                     const copia=new Blob([JSON.stringify({exportadoEm:new Date().toISOString(),...estado},null,2)],{type:'application/json'});
                     const url=URL.createObjectURL(copia);const link=document.createElement('a');link.href=url;link.download='arbitbet-antes-importacao-'+dataLocal()+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
-                    const novoEstado={casas:importado.casas,entradas:importado.entradas,movimentacoes:importado.movimentacoes};
+                    const novoEstado={casas:importado.casas,entradas:importado.entradas,movimentacoes:importado.movimentacoes,freebets:importado.freebets};
                     // Persistir antes de substituir o estado em memória; falhas não apagam os dados atuais.
                     persistirEstado(novoEstado);
                     renderizarTudo();mostrarFeedback('Backup restaurado. Confira os saldos antes de continuar.');
@@ -2231,6 +2435,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     if (!novo || !Array.isArray(novo.casas) || !Array.isArray(novo.entradas) || !Array.isArray(novo.movimentacoes)) throw Error('Backup inválido.');
                     const ids = new Set(novo.casas.map(c => c.id));
                     if (ids.size !== novo.casas.length || novo.entradas.some(e => !ids.has(e.casaId)) || novo.movimentacoes.some(m => !ids.has(m.casaId))) throw Error('Referências inválidas.');
+                    validarFreebets(novo);
                     persistirEstado(JSON.parse(JSON.stringify(novo)), origem);
                     renderizarTudo();
                 }

@@ -11,8 +11,11 @@ const config = {
 };
 const $ = id => document.getElementById(id);
 const clone = x => JSON.parse(JSON.stringify(x));
-const counts = s => s ? `${s.casas?.length ?? 0} casas · ${s.entradas?.length ?? 0} entradas · ${s.movimentacoes?.length ?? 0} movimentações` : 'Nenhum dado';
-const valid = s => s && Array.isArray(s.casas) && Array.isArray(s.entradas) && Array.isArray(s.movimentacoes);
+function copiarRegistros({casas, entradas, movimentacoes, freebets}) {
+ return clone({casas, entradas, movimentacoes, freebets});
+}
+const counts = s => s ? `${s.casas?.length ?? 0} casas · ${s.entradas?.length ?? 0} entradas · ${s.movimentacoes?.length ?? 0} movimentações · ${s.freebets?.length ?? 0} freebets` : 'Nenhum dado';
+const valid = s => s && (s.freebets===undefined || Array.isArray(s.freebets)) && Array.isArray(s.casas) && Array.isArray(s.entradas) && Array.isArray(s.movimentacoes);
 const button = (text, fn) => { const b = document.createElement('button'); b.type='button'; b.textContent=text; b.className='rounded-lg border border-emerald-500/50 px-3 py-2 text-sm text-white bg-slate-800'; b.onclick=fn; return b; };
 let remote=null, email='';
 let authEpoch=0;
@@ -82,7 +85,7 @@ function startLabWatch(){stopLabWatch();labTimer=setInterval(()=>{void checkLabW
 
 function setBaseline(data){
  if(!valid(data)||!Number.isInteger(data.revisao))return;
- syncBaseline=clone({casas:data.casas,entradas:data.entradas,movimentacoes:data.movimentacoes});
+ syncBaseline=copiarRegistros(data);
  syncRevision=data.revisao;
 }
 function pauseSync(message){
@@ -178,9 +181,9 @@ const stable=value=>JSON.stringify(canonical(value));
 function differences(a,b){
  if(!valid(a)||!valid(b))throw Error('Dados inválidos para comparação.');
  const result={};
- for(const field of ['casas','entradas','movimentacoes']){
+ for(const field of ['casas','entradas','movimentacoes','freebets']){
   const index=items=>{const m=new Map();for(const item of items){if(!item?.id||m.has(String(item.id)))throw Error('ID ausente ou repetido em '+field);m.set(String(item.id),item);}return m;};
-  const local=index(a[field]),cloud=index(b[field]);
+  const local=index(a[field] ?? []),cloud=index(b[field] ?? []);
   result[field]={apenasLocal:[...local.keys()].filter(id=>!cloud.has(id)),apenasNuvem:[...cloud.keys()].filter(id=>!local.has(id)),divergentes:[...local.keys()].filter(id=>cloud.has(id)&&stable(local.get(id))!==stable(cloud.get(id)))};
  }
  return result;
@@ -193,7 +196,7 @@ function temUmaMovimentacaoPendente(local,cloud){
   sameState({...local,movimentacoes:local.movimentacoes.filter(m=>m.id!==extras[0].id)},cloud);
 }
 function diagnosticText(d){
- const names={casas:'Casas',entradas:'Apostas',movimentacoes:'Movimentações'};
+ const names={casas:'Casas',entradas:'Apostas',movimentacoes:'Movimentações',freebets:'Freebets'};
  return Object.entries(d).map(([k,v])=>names[k]+': '+v.apenasLocal.length+' só no navegador, '+v.apenasNuvem.length+' só na nuvem, '+v.divergentes.length+' com conteúdo diferente').join(' | ');
 }
 function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}if(autoWriteTimer){clearTimeout(autoWriteTimer);autoWriteTimer=null;}autoUploadEnabled=false;}
@@ -210,9 +213,9 @@ async function autoCheck(){
    remote=data;
    $('cloudRemote').textContent=resumo(data)+' · Revisão '+data.revisao;
    const local=window.arbitbetCloudBridge.get();
-   const isEmpty=!local.casas.length&&!local.entradas.length&&!local.movimentacoes.length;
+   const isEmpty=!local.casas.length&&!local.entradas.length&&!local.movimentacoes.length&&!local.freebets?.length;
    if(isEmpty){
-    window.arbitbetCloudBridge.replace({casas:clone(data.casas),entradas:clone(data.entradas),movimentacoes:clone(data.movimentacoes)});
+    window.arbitbetCloudBridge.replace(copiarRegistros(data));
     $('cloudLocal').textContent=resumo(window.arbitbetCloudBridge.get());
     info('Dados restaurados automaticamente neste navegador vazio. Nenhuma gravação na nuvem.');
     startSafeSync(data);
@@ -331,7 +334,7 @@ function modal(){
   if(!email)throw Error('Entre no Firebase.');
   const localAntes=window.arbitbetCloudBridge.get(),cloud=await consultarNuvem();
   if(!valid(localAntes)||!cloud.existe||!valid(cloud))throw Error('Estado indisponível.');
-  const copia=clone({casas:cloud.casas,entradas:cloud.entradas,movimentacoes:cloud.movimentacoes});
+  const copia=copiarRegistros(cloud);
   const serializado=JSON.stringify(copia),restaurado=JSON.parse(serializado);
   if(!valid(restaurado)||!sameState(copia,restaurado))throw Error('Falha no teste de reconstrução.');
   const localDepois=window.arbitbetCloudBridge.get();
@@ -343,7 +346,7 @@ function modal(){
   if(!email)throw Error('Entre no Firebase.');
   const antes=window.arbitbetCloudBridge.get(),cloud=await consultarNuvem();
   if(!valid(antes)||!cloud.existe||!valid(cloud))throw Error('Dados indisponíveis.');
-  const origem={casas:cloud.casas,entradas:cloud.entradas,movimentacoes:cloud.movimentacoes};
+  const origem=copiarRegistros(cloud);
   const copia=clone(origem);
   localStorage.setItem(key,JSON.stringify(copia));
   const recuperado=JSON.parse(localStorage.getItem(key)||'null');
@@ -523,7 +526,7 @@ function verificarRecuperacao38(local,cloud){
  const vazias=x=>!x.apenasLocal.length&&!x.apenasNuvem.length&&!x.divergentes.length;
  if(local.casas.length!==5||cloud.casas.length!==5||local.entradas.length!==35||cloud.entradas.length!==38||
     local.movimentacoes.length!==12||cloud.movimentacoes.length!==12||
-    !vazias(d.casas)||!vazias(d.movimentacoes)||
+    !vazias(d.freebets)||!vazias(d.casas)||!vazias(d.movimentacoes)||
     d.entradas.apenasLocal.length||d.entradas.apenasNuvem.length!==3||
     d.entradas.divergentes.length!==2||
     idsNovos.some(id=>!d.entradas.apenasNuvem.includes(id))||
@@ -568,7 +571,7 @@ async function recuperar38ComSegurancaImpl(){
   downloadJson(local,'arbitbet-recuperacao38-celular-antes');
   downloadJson(atual,'arbitbet-recuperacao38-nuvem-antes');
   stopSafeSync();
-  window.arbitbetCloudBridge.replace({casas:clone(atual.casas),entradas:clone(atual.entradas),movimentacoes:clone(atual.movimentacoes)});
+  window.arbitbetCloudBridge.replace(copiarRegistros(atual));
   const depois=window.arbitbetCloudBridge.get();
   if(!sameState(depois,atual))throw Error('A verificação posterior falhou. Guarde os backups.');
   remote=atual;
@@ -591,14 +594,14 @@ async function restoreCloudImpl(){
  const msg='RESTAURAR DADOS DA NUVEM?\n\nNuvem: '+resumo(remote)+'\nNavegador: '+resumo(local)+'\n\nOs dados atuais deste navegador serão substituídos. Um backup JSON será baixado primeiro. Confirma?';
  if(!confirm(msg))return;
  downloadJson(local,'arbitbet-antes-restauracao-nuvem');
- try{window.arbitbetCloudBridge.replace({casas:clone(remote.casas),entradas:clone(remote.entradas),movimentacoes:clone(remote.movimentacoes)});$('cloudLocal').textContent=resumo(window.arbitbetCloudBridge.get());info('Restauração local concluída. Confira os saldos.');}
+ try{window.arbitbetCloudBridge.replace(copiarRegistros(remote));$('cloudLocal').textContent=resumo(window.arbitbetCloudBridge.get());info('Restauração local concluída. Confira os saldos.');}
  catch(e){info('Falha ao restaurar: '+e.message);}
 }
 
 function detailedDifferences(local,cloud){
  const d=differences(local,cloud), result={};
  for(const field of Object.keys(d)){
-  const a=new Map(local[field].map(x=>[String(x.id),x])),b=new Map(cloud[field].map(x=>[String(x.id),x]));
+  const a=new Map((local[field] ?? []).map(x=>[String(x.id),x])),b=new Map((cloud[field] ?? []).map(x=>[String(x.id),x]));
   result[field]={apenasLocal:d[field].apenasLocal.map(id=>a.get(id)),apenasNuvem:d[field].apenasNuvem.map(id=>b.get(id)),divergentes:d[field].divergentes.map(id=>{
    const l=a.get(id),n=b.get(id);
    return {id,local:l,nuvem:n,campos:[...new Set([...Object.keys(l),...Object.keys(n)])].filter(k=>stable(l[k])!==stable(n[k])).map(k=>({campo:k,localPresente:Object.hasOwn(l,k),nuvemPresente:Object.hasOwn(n,k),local:l[k]??null,nuvem:n[k]??null}))};
@@ -619,7 +622,7 @@ async function exportCloudReadOnly(detailed){
    downloadJson({revisao:cloud.revisao,diferencas:report},'arbitbet-diagnostico-detalhado');
    info('Diagnóstico detalhado baixado · revisão '+cloud.revisao+' · '+diagnosticText(differences(local,cloud))+'. Nenhum dado alterado.');
   }else{
-   downloadJson({casas:cloud.casas,entradas:cloud.entradas,movimentacoes:cloud.movimentacoes,revisao:cloud.revisao},'arbitbet-backup-nuvem');
+   downloadJson({...copiarRegistros(cloud),revisao:cloud.revisao},'arbitbet-backup-nuvem');
    info('Backup da nuvem baixado · revisão '+cloud.revisao+'. Nenhum dado alterado.');
   }
  }catch(e){info('Exportação interrompida: '+e.message);}
@@ -679,7 +682,7 @@ async function prepararBets365Impl(){
   const existingCasa=local.casas.find(x=>x.id===p.casa.id);
   if(existingCasa && JSON.stringify(existingCasa)!==JSON.stringify(p.casa))throw new Error('Casa com ID divergente. Nenhuma alteração.');
   const additions={casas:[p.casa],entradas:p.apostas,movimentacoes:p.depositos};
-  const result={};
+  const result={freebets:local.freebets ?? []};
   for(const [key,items] of Object.entries(additions)){
    const map=new Map(local[key].map(x=>[String(x.id),x]));
    if(map.size!==local[key].length)throw new Error('Identificadores duplicados em '+key);
@@ -767,7 +770,7 @@ function start(){
    const data=await consultarNuvem();if(!active())return;
    if(!data.existe||!valid(data))throw Error('Não há dados financeiros válidos na nuvem para esta conta.');
    const local=window.arbitbetCloudBridge.get();
-   const empty=!local.casas.length&&!local.entradas.length&&!local.movimentacoes.length;
+   const empty=!local.casas.length&&!local.entradas.length&&!local.movimentacoes.length&&!local.freebets?.length;
    function unlock(cloud){
     if(!active())return;
     localStorage.setItem(ownerKey,user.uid);remote=cloud;
@@ -777,7 +780,7 @@ function start(){
     gate.style.display='none';status.textContent='';restore.classList.add('hidden');retry.classList.add('hidden');
    }
    if(maintenance()){unlock(data);return;}
-    if(empty){window.arbitbetCloudBridge.replace({casas:clone(data.casas),entradas:clone(data.entradas),movimentacoes:clone(data.movimentacoes)});unlock(data);return;}
+    if(empty){window.arbitbetCloudBridge.replace(copiarRegistros(data));unlock(data);return;}
    if(sameState(local,data)){unlock(data);return;}
    if(owner===user.uid&&temUmaMovimentacaoPendente(local,data)){
     unlock(data);
@@ -795,7 +798,7 @@ function start(){
      const current=window.arbitbetCloudBridge.get();
      if(!confirm('Substituir apenas os dados deste navegador pelos dados da sua conta na nuvem? Local: '+resumo(current)+' | Nuvem: '+resumo(fresh)+'. Será baixado um backup local. Nenhum dado será enviado à nuvem.'))return;
      downloadJson(current,'arbitbet-antes-login-unico');
-     window.arbitbetCloudBridge.replace({casas:clone(fresh.casas),entradas:clone(fresh.entradas),movimentacoes:clone(fresh.movimentacoes)});
+     window.arbitbetCloudBridge.replace(copiarRegistros(fresh));
      unlock(fresh);
     }catch(e){status.textContent='Recuperação interrompida: '+e.message;}finally{restore.disabled=false;}
    };
@@ -848,7 +851,7 @@ function start(){
    const next=await corrigirMovimentacaoConfirmada(mov,valor,true);
    if(epoch!==authEpoch||uid!==currentUid)throw Error('Sessão alterada. Confira a nuvem.');
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante correção. Confira diferenças.');throw Error('Correção registrada na nuvem; confira alterações locais.');}
-   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes},'acao');
+   window.arbitbetCloudBridge.replace(copiarRegistros(next),'acao');
    remote={...next,existe:true};startSafeSync(remote);
    $('cloudLocal').textContent=resumo(remote);
    $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
@@ -866,7 +869,7 @@ function start(){
    const next=await excluirEntradaConfirmada(entrada,true);
    if(epoch!==authEpoch||uid!==currentUid)return;
    if(!sameState(local,window.arbitbetCloudBridge.get())){pauseSync('Alteração local durante exclusão. Confira diferenças.');throw Error('Exclusão registrada na nuvem; confira alterações locais.');}
-   window.arbitbetCloudBridge.replace({casas:next.casas,entradas:next.entradas,movimentacoes:next.movimentacoes},'acao');
+   window.arbitbetCloudBridge.replace(copiarRegistros(next),'acao');
    remote={...next,existe:true};startSafeSync(remote);
    $('cloudLocal').textContent=resumo(remote);
    $('cloudRemote').textContent=resumo(remote)+' · Revisão '+remote.revisao;
