@@ -1,7 +1,13 @@
-// A Vercel serve public/ para projetos estáticos. Só gerar na prévia desta branch.
+// A Vercel serve public/ em ambos os ambientes. Prévia sempre isolada.
 const fs = require('node:fs');
-if (process.env.VERCEL_ENV !== 'preview' ||
-    process.env.VERCEL_GIT_COMMIT_REF !== 'feature/controle-freebets') process.exit(0);
+fs.mkdirSync('public',{recursive:true});
+for(const nome of ['calculadoras.html','icon-192.png','icon-512.png','manifest.webmanifest']) fs.copyFileSync(nome,'public/'+nome);
+if (process.env.VERCEL_ENV === 'production') {
+    for (const nome of ['index.html','firebase-ui.js','firebase-sync.js','sw.js']) {
+        fs.copyFileSync(nome,'public/'+nome);
+    }
+    process.exit(0);
+}
 
 const hoje = new Date();
 const data = dias => new Date(+hoje + dias*86400000).toISOString().slice(0,10);
@@ -27,6 +33,4 @@ const html = fs.readFileSync('index.html','utf8')
         if (!location.hash) location.hash='sec-freebets';
         let estado = carregarEstado();`);
 if (/firebase-ui|firebase-sync|arbitbet_terminal_v3|serviceWorker/.test(html) || !html.includes('teste-5')) throw Error('Prévia não isolada');
-fs.mkdirSync('public',{recursive:true});
 fs.writeFileSync('public/index.html',html);
-for(const nome of ['calculadoras.html','icon-192.png','icon-512.png','manifest.webmanifest']) fs.copyFileSync(nome,'public/'+nome);
