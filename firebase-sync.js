@@ -107,6 +107,7 @@ export async function mesclarSemPerdas(local) {
       }
       combinado[campo]=Array.from(mapa.values());
     }
+    validarVinculosFreebets(combinado);
     const ids=new Set(combinado.casas.map(c=>c.id));
     if(combinado.freebets.some(f=>!ids.has(f.casaId))||combinado.entradas.some(e=>!ids.has(e.casaId))||combinado.movimentacoes.some(m=>!ids.has(m.casaId)))throw new Error('Referências inválidas; sincronização cancelada.');
     if (!houveInclusao && snap.exists()) return {estado:combinado,revisao:atual.revisao||0,semAlteracoes:true};
@@ -189,6 +190,22 @@ function indexar(items,campo){
  for(const item of items){if(!item?.id||m.has(String(item.id)))throw Error('ID ausente ou duplicado: '+campo);m.set(String(item.id),item);}
  return m;
 }
+function validarVinculosFreebets(result){
+ const origens=new Set();
+ for(const f of result.freebets){
+  if(f.automatica){
+   if(origens.has(f.origemId)||!result.entradas.some(e=>e.id===f.origemId&&e.casaId===f.casaId))
+    throw Error('Origem de promoção divergente ou duplicada. Sincronização pausada.');
+   origens.add(f.origemId);
+  }
+  if(f.usoId&&!result.entradas.some(e=>e.id===f.usoId&&e.freebetId===f.id))
+   throw Error('Freebet sem entrada de utilização. Sincronização pausada.');
+ }
+ for(const e of result.entradas){
+  if(e.freebetId&&!result.freebets.some(f=>f.id===e.freebetId&&f.usoId===e.id))
+   throw Error('Uso duplicado ou inválido de freebet. Sincronização pausada.');
+ }
+}
 export function conciliarTresVias(base,local,cloud){
  validarEstado(base); validarEstado(local); validarEstado(cloud);
  const result={};
@@ -208,6 +225,7 @@ export function conciliarTresVias(base,local,cloud){
   }
   result[campo]=[...merged.values()];
  }
+ validarVinculosFreebets(result);
  const casas=new Set(result.casas.map(x=>x.id));
  if(result.freebets.some(f=>!casas.has(f.casaId))||result.entradas.some(x=>!casas.has(x.casaId))||result.movimentacoes.some(x=>!casas.has(x.casaId)))throw Error('Referências inválidas. Sincronização pausada.');
  return result;
@@ -600,6 +618,9 @@ export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado
 function estadoAposExcluir(cloud,entrada){
   const found=cloud.entradas.find(x=>x.id===entrada.id);
   if(!found||!equal(found,entrada))throw Error('Entrada ausente ou alterada na nuvem. Confira antes de excluir.');
+  if(cloud.entradas.some(e=>e.freebetId && e.arbitragemId===found.arbitragemId) ||
+     cloud.freebets?.some(f=>f.automatica && f.origemId===found.id))
+    throw Error('Entrada vinculada a uma freebet. Exclusão bloqueada para preservar o histórico.');
   const next={...cloud,entradas:cloud.entradas.filter(x=>x.id!==entrada.id),revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
  return next;
 }

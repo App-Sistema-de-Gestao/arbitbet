@@ -14,14 +14,18 @@ if (process.env.VERCEL_ENV === 'production') {
 
 const hoje = new Date();
 const data = dias => new Date(+hoje + dias*86400000).toISOString().slice(0,10);
-const casas = ['Ana','Bruno'].map((conta,i)=>({id:'demo'+i,nome:'Casa Teste '+(i+1),conta,bancaInicial:0}));
+const casas = ['Ana','Bruno'].map((conta,i)=>({id:'demo'+i,nome:'Casa Teste '+(i+1),conta,bancaInicial:500}));
 const freebets = ['Prevista','Recebida','Utilizada','Liquidada','Expirada','Não concedida'].map((situacao,i)=>({
     id:'teste-'+i, casaId:casas[i%2].id, descricao:'Promoção simulada '+(i+1),
     valor:10*(i+1), condicao:'Sempre', origemId:'', registro:data(-7),
     recebimento:[0,5].includes(i)?'':data(-5), vencimento:data(i===4?-1:7+i),
     situacao, resultado:i===3?28.50:null, obs:'Exemplo fictício', historico:[], alteradoEm:hoje.toISOString()
 }));
-const base = {casas,entradas:[],movimentacoes:[],freebets};
+const entradas=casas.map((c,i)=>({id:'origem-'+i,casaId:c.id,mercado:'Operação fictícia '+(i+1),
+    categoria:'AVULSA',stake:10,odd:2,resultado:'PENDENTE',data:data(0)}));
+Object.assign(freebets[0],{automatica:true,origemId:entradas[0].id,condicao:'Se perder'});
+freebets[1].vencimento=data(2);
+const base = {casas,entradas,movimentacoes:[],freebets};
 const html = fs.readFileSync('index.html','utf8')
     .replace(/const dadosIniciais =[\s\S]*?let estado = carregarEstado\(\);/,
         'const dadosIniciais = '+JSON.stringify(base)+';\nlet estado = carregarEstado();')

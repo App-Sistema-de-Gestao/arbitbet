@@ -605,7 +605,8 @@
         <button id="fbNova" class="bg-neonGreen text-black font-bold rounded-xl px-4 py-2">+ Nova freebet</button>
     </div>
     <div id="fbCards" class="grid grid-cols-2 xl:grid-cols-5 gap-3 mt-4"></div>
-    <p class="my-3">Valores nominais não compõem o saldo. O resultado líquido informado nas liquidações é apenas para consulta e não gera lançamentos.</p>
+    <p class="my-3">Créditos promocionais não compõem o saldo. Operações vinculadas usam o resultado das entradas. Liquidações manuais são apenas informativas.</p>
+    <p id="fbAlertas" role="status" class="text-neonAmber mb-3"></p>
     <form id="fbFiltros" class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
         <label>Casa e titular<select name="casaId"></select></label>
         <label>Situação<select name="situacao"></select></label>
@@ -629,6 +630,8 @@
             <label>Valor nominal (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label>
             <label>Condição<select name="condicao"></select></label>
             <label class="col-span-2">Operação de origem<select name="origemId"></select></label>
+            <label class="col-span-2">Concessão<select name="automatica"><option value="nao">Atualizar manualmente</option><option value="sim">Automática pelo resultado da origem</option></select>
+            <small class="col-span-2">Se perder exige RED integral. Sempre aceita vitórias e perdas, inclusive parciais. Cashout e meia perda condicional exigem conferência. Anulação e reembolso não concedem crédito.</small>
             <label>Registro<input type="date" name="registro" required></label>
             <label>Recebimento<input type="date" name="recebimento"></label>
             <label>Vencimento<input type="date" name="vencimento"></label>
@@ -1029,7 +1032,60 @@
             const dataFB = d => d ? d.split('-').reverse().join('/') : '—';
             let originalFB;
 
-            function validarFreebets({freebets = [], casas}) {
+            function disponivelFB(f) {
+                return f.situacao==='Recebida' && (!f.vencimento || f.vencimento>=dataLocal()) &&
+                    (!f.recebimento || f.recebimento<=dataLocal()) && !f.usoId;
+            }
+            function revisarFB(f,alteracoes) {
+                const {historico,...anterior}=f;
+                return {...anterior,...alteracoes,alteradoEm:new Date().toISOString(),historico:[...historico,anterior]};
+            }
+            function aplicarPromocao(f,entrada) {
+                if(!f.automatica || !entrada || entrada.id!==f.origemId)return f;
+                if(entrada.casaId!==f.casaId)throw Error('A promoção está vinculada à conta de origem.');
+                const r=entrada.resultado;
+                const concedida=r==='RED' || (f.condicao==='Sempre' && ['GREEN','GREEN_PA','MEIO_GREEN','MEIO_RED'].includes(r));
+                const pendente=r==='PENDENTE' || r==='CASHOUT' || (f.condicao==='Se perder' && r==='MEIO_RED');
+                const situacao=pendente?'Prevista':concedida?'Recebida':'Não concedida';
+                if(f.usoId){
+                    if(!concedida)throw Error('A correção invalidaria uma freebet já utilizada. Confira a operação vinculada.');
+                    return f;
+                }
+                if(situacao===f.situacao)return f;
+                if(f.situacao==='Expirada' && concedida && f.vencimento && f.vencimento<dataLocal())return f;
+                const recebimento=concedida?dataLocal():'';
+                if(recebimento && f.vencimento && f.vencimento<recebimento)
+                    return revisarFB(f,{situacao:'Expirada',recebimento:''});
+                return revisarFB(f,{situacao,recebimento});
+            }
+            function atualizarOperacaoFB(novo,entrada) {
+                if(!novo.freebets)return novo;
+                const grupo=novo.entradas.filter(e=>entrada.arbitragemId && e.arbitragemId===entrada.arbitragemId);
+                const credito=grupo.find(e=>e.freebetId);
+                const freebets=novo.freebets.map(f=>{
+                    if(!credito || credito.freebetId!==f.id)return aplicarPromocao(f,entrada);
+                    const liquidada=grupo.every(e=>e.resultado!=='PENDENTE');
+                    const resultado=liquidada?grupo.reduce((s,e)=>s+Math.round(calcularPnlEntrada(e)*100),0)/100:null;
+                    // A versão compartilhada detecta liquidações concorrentes de pernas diferentes.
+                    return revisarFB(f,{situacao:liquidada?'Liquidada':'Utilizada',resultado,versaoUso:crypto.randomUUID()});
+                });
+                return {...novo,freebets};
+            }
+            function gravarEntradaFB(nova) {
+                const anterior=estado.entradas.find(e=>e.id===nova.id);
+                if(anterior && JSON.stringify(anterior)===JSON.stringify(nova))return true;
+                const entradas=estado.entradas.map(e=>e.id===nova.id?nova:e);
+                if(!anterior)entradas.push(nova);
+                try {
+                    const novo=atualizarOperacaoFB({...estado,entradas},nova);
+                    validarFreebets(novo);
+                    persistirEstado(novo,'acao');
+                } catch(erro){alert(erro.message);return false;}
+                window.dispatchEvent(new Event('arbitbet:local-change'));
+                return true;
+            }
+
+            function validarFreebets({freebets = [], casas, entradas}) {
                 const ids = new Set();
                 const data = d => typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
                     Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
@@ -1043,7 +1099,25 @@
                         (f.situacao==='Liquidada' ? dinheiro(f.resultado) : f.resultado===null);
                 }
                 if (!Array.isArray(freebets)) throw Error('Lista de freebets inválida.');
+                const usos=entradas.filter(e=>e.freebetId);
+                const origens=new Set();
+                for(const e of usos){
+                    const f=freebets.find(x=>x.id===e.freebetId);
+                    const grupo=entradas.filter(x=>x.arbitragemId===e.arbitragemId);
+                    const resultado=grupo.some(x=>x.resultado==='PENDENTE')?null:
+                        grupo.reduce((s,x)=>s+Math.round(calcularPnlEntrada(x)*100),0)/100;
+                    if(!f || grupo.length<2 || resultado!==f.resultado || f.usoId!==e.id || !e.freebet || !e.arbitragemId || e.tipoAposta!=='BACK' ||
+                        e.casaId!==f.casaId || e.stake!==f.valor ||
+                        usos.some(x=>x!==e && x.arbitragemId===e.arbitragemId))throw Error('Vínculo de freebet inconsistente.');
+                }
                 for (const f of freebets) {
+                    if(f.automatica){
+                        if(origens.has(f.origemId) || !entradas.some(e=>e.id===f.origemId && e.casaId===f.casaId))
+                            throw Error('Confira a origem. Cada entrada permite uma promoção automática.');
+                        origens.add(f.origemId);
+                    }
+                    if(f.usoId && (!usos.some(e=>e.id===f.usoId && e.freebetId===f.id) ||
+                        !['Utilizada','Liquidada'].includes(f.situacao)))throw Error('Uso de freebet inválido.');
                     if (!valida(f) || ids.has(f.id) || !casas.some(c=>c.id===f.casaId) ||
                         !Array.isArray(f.historico) || !f.historico.every(h=>valida(h) && h.id===f.id && !('historico' in h)))
                         throw Error('Confira os dados da freebet, a conta e as datas de recebimento e vencimento.');
@@ -1070,6 +1144,12 @@
                 opcoesFB(filtrosFB.elements.casaId,contas,'Todas');
                 const q = Object.fromEntries(new FormData(filtrosFB));
                 const hoje = dataLocal();
+                const limite=new Date();
+                limite.setDate(limite.getDate()+3);
+                const ate=[limite.getFullYear(),String(limite.getMonth()+1).padStart(2,'0'),String(limite.getDate()).padStart(2,'0')].join('-');
+                const proximas=(estado.freebets??[]).filter(f=>disponivelFB(f)&&f.vencimento&&f.vencimento<=ate);
+                document.getElementById('fbAlertas').textContent=proximas.length ?
+                    'Vencimento em até 3 dias · '+proximas.map(f=>f.descricao+' ('+dataFB(f.vencimento)+')').join(' · '):'';
                 const situacao = f => f.situacao==='Recebida' && f.vencimento && f.vencimento<hoje ? 'Expirada' : f.situacao;
                 const intervalo = (d,a,b) => (!a || d>=a) && (!b || (d && d<=b));
                 const chave = q.ordem.slice(1);
@@ -1083,7 +1163,7 @@
                 const indicadores = [['Prevista','Previstas'],['Recebida','Disponíveis'],['Utilizada','Utilizadas'],
                     ['Expirada','Expiradas'],['Liquidada','Resultado realizado']];
                 document.getElementById('fbCards').innerHTML = indicadores.map(([s,nome])=>{
-                    const grupo = lista.filter(f=>situacao(f)===s);
+                    const grupo = lista.filter(f=>s==='Recebida'?disponivelFB(f):situacao(f)===s);
                     const centavos = grupo.reduce((total,f)=>total+Math.round(100*(s==='Liquidada'?f.resultado:f.valor)),0);
                     return `<div class="rounded-xl bg-voidbg border border-darkborder p-3">${nome} · ${grupo.length}
                         <strong class="block text-base mt-1 ${coresFB[s]}">${formatBRL(centavos/100)}</strong></div>`;
@@ -1100,12 +1180,26 @@
                         <div class="text-right">Nominal · ${formatBRL(f.valor)}<br>${s==='Liquidada'?'Realizado · '+formatBRL(f.resultado):''}</div>
                         <strong class="${coresFB[s]}">${s}</strong>
                         <button class="rounded-xl border border-darkborder text-white px-3 py-2">Ver / editar</button>`;
+                    if(f.usoId){
+                        const detalhe=document.createElement('div');
+                        detalhe.className='text-cyan-300';
+                        detalhe.textContent=s==='Liquidada'?'Conversão líquida · '+(100*f.resultado/f.valor).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%':'Aguardando liquidação do grupo';
+                        linha.firstElementChild.append(detalhe);
+                    }
+                    if(f.automatica && !f.usoId){
+                        const detalhe=document.createElement('div');
+                        detalhe.textContent='Concessão automática · '+f.condicao;
+                        linha.firstElementChild.append(detalhe);
+                    }
                     linha.querySelector('button').onclick=()=>abrirFreebet(f);
                     painel.append(linha);
                 }
             }
             function atualizarResultadoFB() {
-                const liquidada = camposFB.situacao.value==='Liquidada';
+                const auto=camposFB.automatica.value==='sim' && !originalFB?.usoId;
+                camposFB.situacao.disabled=auto || !!originalFB?.usoId;
+                camposFB.recebimento.disabled=auto || !!originalFB?.usoId;
+                const liquidada = !auto && camposFB.situacao.value==='Liquidada';
                 camposFB.resultado.parentElement.hidden=!liquidada;
                 camposFB.resultado.required=liquidada;
             }
@@ -1115,6 +1209,18 @@
                 if (originalFB?.origemId && originalFB.casaId===camposFB.casaId.value && !opcoes.some(([id])=>id===originalFB.origemId))
                     opcoes.push([originalFB.origemId,'Origem removida · '+originalFB.origemId]);
                 opcoesFB(camposFB.origemId,opcoes,'Sem operação vinculada');
+            }
+            function promocaoDaEntrada(e) {
+                navegarSecao('sec-freebets');
+                const existente=estado.freebets?.find(f=>f.automatica && f.origemId===e.id);
+                abrirFreebet(existente);
+                if(existente)return;
+                camposFB.casaId.value=e.casaId;
+                atualizarOrigensFB();
+                camposFB.origemId.value=e.id;
+                camposFB.descricao.value=e.mercado;
+                camposFB.automatica.value='sim';
+                atualizarResultadoFB();
             }
             function abrirFreebet(f) {
                 if (!estado.casas.length) return mostrarFeedback('Cadastre uma casa e titular antes de registrar a freebet.');
@@ -1126,6 +1232,8 @@
                 atualizarOrigensFB();
                 const dados = f ?? {id:crypto.randomUUID(),registro:dataLocal()};
                 for (const campo of cadastroFB.elements) if (campo.name) campo.value=dados[campo.name] ?? campo.value;
+                camposFB.automatica.value=f?.automatica?'sim':'nao';
+                for(const campo of cadastroFB.elements)if(campo.name)campo.disabled=!!f?.usoId && !['id','descricao','obs'].includes(campo.name);
                 atualizarResultadoFB();
                 document.getElementById('fbHistorico').textContent = f?.historico.length ?
                     [...f.historico].reverse().map(h=>[
@@ -1140,6 +1248,7 @@
             document.getElementById('fbCancelar').onclick=()=>dialogFB.close();
             camposFB.casaId.onchange=atualizarOrigensFB;
             camposFB.situacao.onchange=atualizarResultadoFB;
+            camposFB.automatica.onchange=atualizarResultadoFB;
             filtrosFB.oninput=renderizarFreebets;
             filtrosFB.onreset=()=>setTimeout(renderizarFreebets,0);
             filtrosFB.onsubmit=e=>e.preventDefault();
@@ -1148,6 +1257,18 @@
                 const f=Object.fromEntries(new FormData(cadastroFB));
                 const registros=estado.freebets ?? [];
                 if (registros.find(x=>x.id===f.id)!==originalFB) return alert('Registro alterado. Reabra a freebet.');
+                if(originalFB?.usoId){
+                    const {descricao,obs}=f;
+                    Object.assign(f,originalFB,{descricao,obs});
+                }else{
+                    f.automatica=f.automatica==='sim';
+                    if(f.automatica){
+                        f.situacao=originalFB?.automatica?originalFB.situacao:'Prevista';
+                        f.recebimento=originalFB?.automatica?originalFB.recebimento:'';
+                    }
+                    if(f.automatica && (!f.origemId || f.condicao==='Recebimento manual'))
+                        return alert('Escolha uma origem e a condição Se perder ou Sempre.');
+                }
                 f.valor=Number(f.valor);
                 f.resultado=f.situacao==='Liquidada'?Number(f.resultado):null;
                 f.alteradoEm=new Date().toISOString();
@@ -1156,8 +1277,9 @@
                     const {historico,...versao}=originalFB;
                     f.historico=[...historico,versao];
                 }
-                const novo={...estado,freebets:originalFB ? registros.map(x=>x===originalFB?f:x) : [...registros,f]};
                 try {
+                    const final=aplicarPromocao(f,estado.entradas.find(e=>e.id===f.origemId));
+                    const novo={...estado,freebets:originalFB ? registros.map(x=>x===originalFB?final:x) : [...registros,final]};
                     validarFreebets(novo);
                     persistirEstado(novo,'acao');
                 } catch (erro) { return alert('Não foi possível salvar. '+erro.message); }
@@ -1707,6 +1829,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         actions.append(resultado==='PENDENTE'
                             ?action('Finalizar','text-neonGreen',()=>abrirLiquidacao(entrada))
                             :action('Editar liquidação','text-neonGreen',()=>abrirLiquidacao(entrada),'fa-check'));
+                        if(!entrada.freebet)actions.append(action('Promoção de freebet','text-cyan-300',()=>promocaoDaEntrada(entrada),'fa-ticket'));
                         actions.append(remove);
                     }
                     atualizar();
@@ -1720,6 +1843,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('sec-grafico').parentElement.style.display=alvo==='sec-resumo'?'':'none';
                 document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===alvo;a.classList.toggle('text-neonGreen',active);a.classList.toggle('bg-emerald-500/10',active)});
                 if(alvo==='sec-resumo')requestAnimationFrame(renderizarGrafico);
+                if(alvo==='sec-freebets')renderizarFreebets();
                 window.scrollTo({top:0,behavior:'instant'});
             }
 
@@ -2133,8 +2257,9 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 if(linkDigitado&&!linkBilhete){alert('Informe um link HTTP ou HTTPS válido, sem credenciais no endereço.');return;}
                 const nova={categoria:anterior?.arbitragemId?anterior.categoria:document.getElementById('entradaCategoria').value,id:editId||'e_'+Date.now(),data:document.getElementById('entradaData').value,casaId:casaEscolhida,mercado:document.getElementById('entradaMercado').value.trim(),odd:gratis?null:oddEscolhida,stake:stakeEscolhida,resultado:resultadoEscolhido,retornoRecebido:retornoEscolhido,finalizadaEm:resultadoEscolhido==='PENDENTE'?undefined:(anterior?.finalizadaEm||new Date().toISOString())};
                 if(linkBilhete)nova.linkBilhete=linkBilhete;
-                if(anterior){Object.assign(anterior,nova);if(!linkBilhete)delete anterior.linkBilhete;}else estado.entradas.push(nova);
-                salvarEstado();
+                const editada={...anterior,...nova};
+                if(!linkBilhete)delete editada.linkBilhete;
+                if(!gravarEntradaFB(editada))return;
                 renderizarTudo();
                 fecharModal('modalEntrada');
                 mostrarFeedback(editId ? "Entrada atualizada." : "Entrada registrada.");
@@ -2401,10 +2526,12 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const next=liquidacaoAtual(estado.entradas[index]);
                 if(resultadosComRetornoObrigatorio.includes(next.resultado)&&next.retornoRecebido===undefined){alert('Informe o valor efetivamente recebido.');return;}
                 if(next.retornoRecebido!==undefined&&(!Number.isFinite(next.retornoRecebido)||next.retornoRecebido<0)){alert('Informe um retorno válido.');return;}
-                estado.entradas[index]=next;
-                salvarEstado();renderizarTudo();fecharModal('modalLiquidar');mostrarFeedback('Resultado registrado e indicadores atualizados.');
+                if(!gravarEntradaFB(next))return;
+                renderizarTudo();fecharModal('modalLiquidar');mostrarFeedback('Resultado registrado e indicadores atualizados.');
             };
             window.arbitbetCalculadoras=Object.freeze({
+                disponiveis:casaId=>(estado.freebets??[]).filter(f=>f.casaId===casaId&&disponivelFB(f))
+                    .map(({id,descricao,valor,vencimento})=>({id,descricao,valor,vencimento})),
                 contas:()=>estado.casas.map(({id,nome,conta})=>({id,nome,conta})),
                 registrar(rows,horario='',dataPartida='',categoria='ARBITRAGEM'){
                     if(!['ARBITRAGEM','DUPLO_GREEN'].includes(categoria))throw Error('Modalidade inválida.');
@@ -2426,6 +2553,18 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     });
                     for(const [id,valor] of reservas)if(Math.round(valor*100)>Math.round(disponivelCasa(id)*100))throw Error('Saldo disponível insuficiente em '+obterCasaPorId(id).nome+'.');
                     const next={...estado,entradas:[...estado.entradas,...entries]};
+                    const vinculadas=rows.filter(r=>r.freebetId);
+                    if(vinculadas.length){
+                        if(vinculadas.length!==1 || rows.filter(r=>r.freebet).length!==1)
+                            throw Error('Use uma única freebet por operação vinculada.');
+                        const row=vinculadas[0], uso=entries[rows.indexOf(row)];
+                        const f=estado.freebets?.find(x=>x.id===row.freebetId);
+                        if(!row.freebet || !f || !disponivelFB(f) || f.casaId!==uso.casaId || uso.stake!==f.valor)
+                            throw Error('Confira disponibilidade, conta e valor integral da freebet.');
+                        uso.freebetId=f.id;
+                        next.freebets=estado.freebets.map(x=>x===f?revisarFB(f,{usoId:uso.id,situacao:'Utilizada'}):x);
+                        validarFreebets(next);
+                    }
                     persistirEstado(next, 'acao');
                     window.dispatchEvent(new Event('arbitbet:local-change'));
                     renderizarTudo();

@@ -156,7 +156,7 @@ function bindAccounts(card,row){
     menu.hidden=false;
     field.setAttribute('aria-expanded','true');
   }
-  field.addEventListener('input',()=>{row.accountId='';open();});
+  field.addEventListener('input',()=>{row.accountId='';row.freebetId='';card.atualizarCredito();open();});
   field.addEventListener('focus',open);
   field.addEventListener('blur',close);
   field.addEventListener('keydown',event=>{
@@ -172,7 +172,52 @@ function bindAccounts(card,row){
     }
   });
 }
-function build(){ $('cards').replaceChildren();rows.forEach((r,i)=>{let a=document.createElement('article');a.innerHTML=`<h2>Casa ${i+1} <span class="tag gold"></span></h2><div class="identity-fields"><div class="account-field"><label for="account-${i}">Casa / titular</label><div class="account-controls"><input id="account-${i}" data-k="name" placeholder="Buscar casa ou titular" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="account-options-${i}"><div class="account-options" id="account-options-${i}" role="listbox" aria-label="Contas cadastradas" hidden></div></div></div><div class="market-field"><label>Mercado / tipo</label><input data-k="market" placeholder="Resultado coberto"></div><div class="ticket-field"><label>Link do bilhete (opcional)</label><input data-k="link" type="url" placeholder="https://..."></div></div><div class="price-fields"><div class="pair odds-field"><div><label>Odd</label><input data-k="odd" inputmode="decimal"></div><div><label>Odd final</label><input class="effective" readonly></div></div><div class="type-field"><label>Tipo</label><select data-k="type"><option>BACK</option><option>LAY</option></select></div><div class="against"><label>LAY contra resultado</label><select data-k="against">${rows.map((_,j)=>`<option value="${j}">Resultado ${j+1}</option>`).join('')}</select></div></div><div class="stake-fields"><div class="stake-field"><label>Stake (R$)</label><div class="pair"><input data-k="stake" inputmode="decimal"><button class="copy">Copiar</button></div></div><small class="liability"></small><button class="fix wide"></button></div><div class="checks">${[['zero','Zerar'],['commission','Comissão'],['free','Freebet'],['boost','Aumento %'],['done','Feito'],['pa','PA']].map(([k,t])=>`<label><input type="checkbox" data-k="${k}">${t}</label>`).join('')}</div><div class="fee"><label>Comissão (%)</label><select data-k="fee">${[0,2.25,2.5,2.8,4.5,5,6.5].map(v=>`<option value="${v}">${v}%</option>`).join('')}</select></div><div class="boost"><label>Aumento (%)</label><input data-k="percent" inputmode="decimal"><select data-k="base"><option value="profit">Sobre o lucro</option><option value="return">Sobre o retorno</option></select></div>`;a.querySelectorAll('[data-k]').forEach(el=>{let k=el.dataset.k;if(el.type==='checkbox')el.checked=r[k];else el.value=r[k];el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{r[k]=el.type==='checkbox'?el.checked:el.value;if(k==='stake'){r.fixed=true;totalFixed=false}if(k==='done'&&r.done){r.fixed=true}if(k==='fixed')totalFixed=false;calc()})});bindAccounts(a,r);a.querySelector('.fix').onclick=()=>{if(r.done)return;r.fixed=!r.fixed;if(r.fixed)totalFixed=false;calc()};a.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(r.stake)}catch{let x=a.querySelector('[data-k=stake]');x.select();document.execCommand('copy')}};$('cards').append(a)});calc()}
+window.addEventListener('focus',()=>document.querySelectorAll('.fb-select').forEach(el=>el.onfocus()));
+function vincularCredito(card,row){
+  const box=document.createElement('div');
+  const label=document.createElement('label');
+  label.textContent='Freebet disponível';
+  const select=document.createElement('select');
+  select.className='fb-select';
+  select.setAttribute('aria-label','Freebet disponível');
+  label.append(select);
+  box.append(label);
+  card.querySelector('.checks').after(box);
+  const disponiveis=()=>appBridge()?.disponiveis?.(row.accountId)??[];
+  function listar(){
+    select.replaceChildren(new Option('Sem vínculo · informar manualmente',''));
+    for(const f of disponiveis()){
+      select.add(new Option(f.descricao+' · '+brl(f.valor)+(f.vencimento?' · '+f.vencimento.split('-').reverse().join('/'):''),f.id));
+    }
+    if(row.freebetId && ![...select.options].some(o=>o.value===row.freebetId))
+      select.add(new Option('Indisponível · selecione outra',row.freebetId));
+    select.value=row.freebetId||'';
+  }
+  card.atualizarCredito=()=>{
+    box.hidden=!row.free || !row.accountId || row.type!=='BACK';
+    if(box.hidden)row.freebetId='';
+    if(!box.hidden && box.dataset.conta!==row.accountId){
+      box.dataset.conta=row.accountId;
+      listar();
+    }
+    select.disabled=row.done;
+    card.querySelector('[data-k=stake]').readOnly=!!row.freebetId;
+    card.querySelector('.fix').disabled=row.done||!!row.freebetId;
+  };
+  select.onfocus=listar;
+  select.onchange=()=>{
+    const f=disponiveis().find(f=>f.id===select.value);
+    row.freebetId=f?.id||'';
+    if(f){
+      row.stake=f.valor.toFixed(2);
+      row.fixed=true;
+      totalFixed=false;
+      card.querySelector('[data-k=stake]').value=row.stake;
+    }
+    calc();
+  };
+}
+function build(){ $('cards').replaceChildren();rows.forEach((r,i)=>{let a=document.createElement('article');a.innerHTML=`<h2>Casa ${i+1} <span class="tag gold"></span></h2><div class="identity-fields"><div class="account-field"><label for="account-${i}">Casa / titular</label><div class="account-controls"><input id="account-${i}" data-k="name" placeholder="Buscar casa ou titular" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="account-options-${i}"><div class="account-options" id="account-options-${i}" role="listbox" aria-label="Contas cadastradas" hidden></div></div></div><div class="market-field"><label>Mercado / tipo</label><input data-k="market" placeholder="Resultado coberto"></div><div class="ticket-field"><label>Link do bilhete (opcional)</label><input data-k="link" type="url" placeholder="https://..."></div></div><div class="price-fields"><div class="pair odds-field"><div><label>Odd</label><input data-k="odd" inputmode="decimal"></div><div><label>Odd final</label><input class="effective" readonly></div></div><div class="type-field"><label>Tipo</label><select data-k="type"><option>BACK</option><option>LAY</option></select></div><div class="against"><label>LAY contra resultado</label><select data-k="against">${rows.map((_,j)=>`<option value="${j}">Resultado ${j+1}</option>`).join('')}</select></div></div><div class="stake-fields"><div class="stake-field"><label>Stake (R$)</label><div class="pair"><input data-k="stake" inputmode="decimal"><button class="copy">Copiar</button></div></div><small class="liability"></small><button class="fix wide"></button></div><div class="checks">${[['zero','Zerar'],['commission','Comissão'],['free','Freebet'],['boost','Aumento %'],['done','Feito'],['pa','PA']].map(([k,t])=>`<label><input type="checkbox" data-k="${k}">${t}</label>`).join('')}</div><div class="fee"><label>Comissão (%)</label><select data-k="fee">${[0,2.25,2.5,2.8,4.5,5,6.5].map(v=>`<option value="${v}">${v}%</option>`).join('')}</select></div><div class="boost"><label>Aumento (%)</label><input data-k="percent" inputmode="decimal"><select data-k="base"><option value="profit">Sobre o lucro</option><option value="return">Sobre o retorno</option></select></div>`;a.querySelectorAll('[data-k]').forEach(el=>{let k=el.dataset.k;if(el.type==='checkbox')el.checked=r[k];else el.value=r[k];el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{r[k]=el.type==='checkbox'?el.checked:el.value;if(k==='stake'){r.fixed=true;totalFixed=false}if(k==='done'&&r.done){r.fixed=true}if(k==='fixed')totalFixed=false;calc()})});bindAccounts(a,r);vincularCredito(a,r);a.querySelector('.fix').onclick=()=>{if(r.done)return;r.fixed=!r.fixed;if(r.fixed)totalFixed=false;calc()};a.querySelector('.copy').onclick=async()=>{try{await navigator.clipboard.writeText(r.stake)}catch{let x=a.querySelector('[data-k=stake]');x.select();document.execCommand('copy')}};$('cards').append(a)});calc()}
 function coefficients(r){let o=num(r.odd),c=r.commission?num(r.fee)/100:0,b=r.boost?num(r.percent)/100:0;if(!(o>1&&o<=1e6&&c>=0&&c<1&&b>=0&&b<=10))throw Error('Preencha odds e percentuais válidos.');if(r.type==='LAY'&&(r.free||r.boost||r.pa))throw Error('LAY não combina com freebet, aumento ou PA neste modelo.');let final=r.base==='return'&&!r.free?o*(1+b):1+(o-1)*(1+b);return {final,c,cost:r.type==='LAY'?o-1:r.free?0:1,win:r.type==='LAY'?1-c:(final-1)*(1-c)+(r.free?0:1),against:Number(r.against)}}
 function solve(A,b){let n=b.length,m=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[k][i]))k=j;[m[i],m[k]]=[m[k],m[i]];if(Math.abs(m[i][i])<1e-9)throw Error('Combinação sem solução única. Confira os mercados.');let v=m[i][i];for(let j=i;j<=n;j++)m[i][j]/=v;for(let k=0;k<n;k++)if(k!==i){let v=m[k][i];for(let j=i;j<=n;j++)m[k][j]-=v*m[i][j]}}return m.map(r=>r[n])}
 function renderResultRow(row,index,coefficient,stake,profit){
@@ -228,7 +273,7 @@ function renderMetrics(total,avg,freebetStake){
   }
 }
 
-function calc(){last=null;$('metrics').replaceChildren();$('results').replaceChildren();$('dg').replaceChildren();$('totalLock').classList.toggle('active',totalFixed);$('totalLock').textContent=totalFixed?'STAKE TOTAL FIXADA':'FIXAR STAKE TOTAL';let cards=[...$('cards').children];rows.forEach((r,i)=>{let a=cards[i];a.classList.toggle('locked',r.fixed);a.classList.toggle('done',r.done);a.querySelector('.tag').textContent=r.done?'✓ Feito':r.fixed?'🔒':'';a.querySelector('.fee').hidden=!r.commission;a.querySelector('.boost').hidden=!r.boost;a.querySelector('.against').hidden=r.type!=='LAY';a.querySelector('.fix').textContent=r.fixed?'STAKE FIXADA':'FIXAR STAKE';a.querySelector('.fix').classList.toggle('active',r.fixed);a.querySelector('.fix').disabled=r.done;a.querySelectorAll('[data-k]').forEach(el=>{el.disabled=r.done&&!['done','pa','name','market'].includes(el.dataset.k)});a.querySelector('.effective').value='';a.querySelector('.liability').textContent=''});try{let n=rows.length,C=rows.map(coefficients),step=Number($('step').value),budget=num($('amount').value);let P=Array.from({length:n},(_,j)=>rows.map((r,i)=>r.type==='LAY'?(j===C[i].against?-C[i].cost:C[i].win):(i===j?C[i].win-C[i].cost:-C[i].cost)));let fixed=rows.map(r=>r.zero?0:r.fixed||r.done?num(r.stake):null);if(fixed.some(x=>x!==null&&!(x>=0)))throw Error('Informe a stake fixada.');let free=fixed.map((x,i)=>x===null?i:-1).filter(i=>i>=0),stakes=fixed.slice();if(free.length){let A=[],B=[];let diff=(j,k)=>P[j].map((v,i)=>v-P[k][i]);let add=(v,target)=>{A.push(free.map(i=>v[i]));B.push(target-v.reduce((s,x,i)=>s+(fixed[i]===null?0:x*fixed[i]),0))};if(totalFixed||fixed.every(x=>x===null||x===0)){if(!(budget>0))throw Error('Informe o capital de referência.');add(C.map(c=>c.cost),budget)}let base=0;for(let j=1;j<n&&A.length<free.length;j++)add(diff(j,base),0);if(A.length!==free.length)throw Error('Fixe um valor de referência.');const x=solve(A,B);
+function calc(){last=null;$('metrics').replaceChildren();$('results').replaceChildren();$('dg').replaceChildren();$('totalLock').classList.toggle('active',totalFixed);$('totalLock').textContent=totalFixed?'STAKE TOTAL FIXADA':'FIXAR STAKE TOTAL';let cards=[...$('cards').children];rows.forEach((r,i)=>{let a=cards[i];a.classList.toggle('locked',r.fixed);a.classList.toggle('done',r.done);a.querySelector('.tag').textContent=r.done?'✓ Feito':r.fixed?'🔒':'';a.querySelector('.fee').hidden=!r.commission;a.querySelector('.boost').hidden=!r.boost;a.querySelector('.against').hidden=r.type!=='LAY';a.querySelector('.fix').textContent=r.fixed?'STAKE FIXADA':'FIXAR STAKE';a.querySelector('.fix').classList.toggle('active',r.fixed);a.querySelector('.fix').disabled=r.done;a.querySelectorAll('[data-k]').forEach(el=>{el.disabled=r.done&&!['done','pa','name','market'].includes(el.dataset.k)});a.atualizarCredito();a.querySelector('.effective').value='';a.querySelector('.liability').textContent=''});try{let n=rows.length,C=rows.map(coefficients),step=Number($('step').value),budget=num($('amount').value);let P=Array.from({length:n},(_,j)=>rows.map((r,i)=>r.type==='LAY'?(j===C[i].against?-C[i].cost:C[i].win):(i===j?C[i].win-C[i].cost:-C[i].cost)));let fixed=rows.map(r=>r.zero?0:r.fixed||r.done?num(r.stake):null);if(fixed.some(x=>x!==null&&!(x>=0)))throw Error('Informe a stake fixada.');let free=fixed.map((x,i)=>x===null?i:-1).filter(i=>i>=0),stakes=fixed.slice();if(free.length){let A=[],B=[];let diff=(j,k)=>P[j].map((v,i)=>v-P[k][i]);let add=(v,target)=>{A.push(free.map(i=>v[i]));B.push(target-v.reduce((s,x,i)=>s+(fixed[i]===null?0:x*fixed[i]),0))};if(totalFixed||fixed.every(x=>x===null||x===0)){if(!(budget>0))throw Error('Informe o capital de referência.');add(C.map(c=>c.cost),budget)}let base=0;for(let j=1;j<n&&A.length<free.length;j++)add(diff(j,base),0);if(A.length!==free.length)throw Error('Fixe um valor de referência.');const x=solve(A,B);
 if(x.some(value=>!Number.isFinite(value)||value<-1e-8||value>1e9))throw Error('Valores incompat?veis com os travamentos.');
 const options=x.map(value=>{
  const scaled=Math.max(0,value)/step;
@@ -258,9 +303,15 @@ $('count').onchange=()=>{let n=Number($('count').value);if(n<rows.length&&rows.s
   const entries=rows.map((row,i)=>({
     casaId:row.accountId,mercado:row.market,linkBilhete:row.link.trim(),
     odd:last.C[i].final,stake:last.stakes[i],tipoAposta:row.type,
-    comissao:last.C[i].c,freebet:row.free,pa:row.pa,feito:row.done,against:last.C[i].against
+    comissao:last.C[i].c,freebet:row.free,freebetId:row.freebetId||'',pa:row.pa,feito:row.done,against:last.C[i].against
   })).filter(entry=>entry.stake>0);
+  if(rows.some((r,i)=>r.freebetId&&(!r.fixed||r.zero||last.stakes[i]!==num(r.stake))))
+    throw Error('Selecione novamente a freebet para fixar o valor integral.');
   bridge.registrar(entries,$('partidaHora').value,$('partidaData').value,categoria);
+  if(rows.some(r=>r.freebetId)){
+    rows.forEach(r=>{if(r.freebetId){r.freebetId='';r.free=false;r.fixed=false;r.stake='';}});
+    build();
+  }
   last=null;
  }catch(e){$('status').textContent=e.message;}
 };
