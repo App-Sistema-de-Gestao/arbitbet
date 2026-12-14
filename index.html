@@ -1851,7 +1851,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         cell(row,dateParts.length===3?dateParts.reverse().join('/'):entrada.data||'','whitespace-nowrap text-slate-300');
                         const conta=cell(row,'','whitespace-nowrap');
                         const nome=document.createElement('div');
-                        nome.className='font-semibold text-white';nome.textContent=casa.nome;
+                        nome.className='font-semibold text-white';nome.innerHTML=renderNomeCasa(casa);
                         const titular=document.createElement('div');
                         titular.className='text-[11px] text-slate-400';titular.textContent=casa.conta;
                         conta.append(nome,titular);
@@ -1950,7 +1950,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     tr.innerHTML = `
                         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(dataFmt)}</td>
                         <td class="py-3 px-4 whitespace-nowrap">
-                            <div class="font-semibold text-white">${escapeHtml(casa.nome)}</div>
+                            <div class="font-semibold text-white">${renderNomeCasa(casa)}</div>
                             <div class="text-[11px] text-slate-400">${escapeHtml(casa.conta)}</div>
                         </td>
                         <td class="py-3 px-4 text-slate-200">${renderMercadoComLink(item)}</td>
