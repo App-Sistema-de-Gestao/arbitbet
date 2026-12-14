@@ -263,6 +263,13 @@
     #fbCadastro label:has(input[type=date]) {grid-column:1/-1}
 }
 </style>
+<style>
+#modalEntrada > div {max-height:94dvh;overflow-y:auto}
+#promoCampos :is(input,select){display:block;width:100%;min-width:0;margin-top:4px;padding:8px;border:1px solid #263042;border-radius:10px;color:white;background:#1a1f2c;color-scheme:dark}
+#promoCampos label {min-width:0}
+#promoOrigem:has(:checked){border-color:#155e75}
+@media(max-width:380px){#promoCampos label{grid-column:1/-1}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -734,6 +741,26 @@
                     <div><label class="block text-xs text-slate-400 mb-1">Resultado</label><select id="entradaResultado" class="w-full bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-sm text-white"><option value="PENDENTE">PENDENTE</option><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option><option value="RED">RED</option><option value="CASHOUT">CASHOUT</option><option value="REEMBOLSO">REEMBOLSO</option></select></div>
                 </div>
 
+                <div id="promoOrigem" class="rounded-xl border border-darkborder bg-voidbg p-3 text-xs">
+                    <label id="promoOpcao" class="flex items-center gap-2 cursor-pointer font-semibold text-cyan-300">
+                        <input type="checkbox" id="promoAtiva" class="accent-cyan-400"> Esta entrada pode gerar uma freebet
+                    </label>
+                    <div id="promoResumo" class="text-cyan-300"></div>
+                    <fieldset id="promoCampos" hidden disabled class="mt-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="text-slate-300">Valor nominal (R$)
+                                <input id="promoValor" type="number" min="0.01" step="0.01" required placeholder="0,00">
+                            </label>
+                            <label class="text-slate-300">Vencimento
+                                <input id="promoVencimento" type="date" required>
+                            </label>
+                            <label class="col-span-2 text-slate-300">Condição promocional
+                                <select id="promoCondicao"><option>Se perder</option><option>Sempre</option><option>Recebimento manual</option></select>
+                            </label>
+                        </div>
+                        <p class="mt-2 text-slate-400">A promoção fica vinculada a esta entrada. Apenas a stake em dinheiro reserva saldo.</p>
+                    </fieldset>
+                </div>
                 <div id="entradaRetornoWrap" class="hidden"><label class="block text-xs text-slate-400 mb-1">Valor total recebido (R$)</label><input id="entradaRetorno" type="number" min="0" step="0.01" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white" placeholder="Ex.: 38.75" /></div>
                 <div class="bg-voidbg border border-darkborder rounded-xl p-3 flex items-center justify-between">
                     <span class="text-xs text-slate-400" id="previewLabelEntrada">Lucro potencial se GREEN:</span>
@@ -1071,13 +1098,33 @@
                 });
                 return {...novo,freebets};
             }
-            function gravarEntradaFB(nova) {
+            function associarPromocao(novo,entrada,promo) {
+                if(!promo)return;
+                if(entrada.freebet || entrada.categoria==='RODADAS_GRATIS')
+                    throw Error('Uma entrada promocional exige uma aposta em dinheiro.');
+                if(novo.freebets?.some(f=>f.origemId===entrada.id))
+                    throw Error('Esta entrada já tem uma promoção. Consulte o Controle de Freebets.');
+                const {valor,condicao,vencimento}=promo;
+                if(!Number.isFinite(valor)||valor<=0||Math.round(valor*100)/100!==valor||
+                    !condicoesFB.includes(condicao)||!vencimento||vencimento<entrada.data.slice(0,10))
+                    throw Error('Confira o valor nominal, a condição e o vencimento da promoção.');
+                const f={
+                    id:crypto.randomUUID(),casaId:entrada.casaId,descricao:entrada.mercado,
+                    origemId:entrada.id,criadaNaEntrada:true,automatica:condicao!=='Recebimento manual',
+                    valor,condicao,vencimento,registro:dataLocal(),recebimento:'',situacao:'Prevista',
+                    resultado:null,obs:'',alteradoEm:new Date().toISOString(),historico:[]
+                };
+                novo.freebets=[...(novo.freebets??[]),aplicarPromocao(f,entrada)];
+            }
+
+            function gravarEntradaFB(nova,promo) {
                 const anterior=estado.entradas.find(e=>e.id===nova.id);
-                if(anterior && JSON.stringify(anterior)===JSON.stringify(nova))return true;
+                if(!promo && anterior && JSON.stringify(anterior)===JSON.stringify(nova))return true;
                 const entradas=estado.entradas.map(e=>e.id===nova.id?nova:e);
                 if(!anterior)entradas.push(nova);
                 try {
                     const novo=atualizarOperacaoFB({...estado,entradas},nova);
+                    associarPromocao(novo,nova,promo);
                     validarFreebets(novo);
                     persistirEstado(novo,'acao');
                 } catch(erro){alert(erro.message);return false;}
@@ -1111,9 +1158,9 @@
                         usos.some(x=>x!==e && x.arbitragemId===e.arbitragemId))throw Error('Vínculo de freebet inconsistente.');
                 }
                 for (const f of freebets) {
-                    if(f.automatica){
+                    if(f.automatica || f.criadaNaEntrada){
                         if(origens.has(f.origemId) || !entradas.some(e=>e.id===f.origemId && e.casaId===f.casaId))
-                            throw Error('Confira a origem. Cada entrada permite uma promoção automática.');
+                            throw Error('Confira a origem. A promoção deve ter uma origem única e da mesma conta.');
                         origens.add(f.origemId);
                     }
                     if(f.usoId && (!usos.some(e=>e.id===f.usoId && e.freebetId===f.id) ||
@@ -1186,6 +1233,12 @@
                         detalhe.textContent=s==='Liquidada'?'Conversão líquida · '+(100*f.resultado/f.valor).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%':'Aguardando liquidação do grupo';
                         linha.firstElementChild.append(detalhe);
                     }
+                    if(f.origemId){
+                        const origem=estado.entradas.find(e=>e.id===f.origemId);
+                        const vinculo=document.createElement('div');
+                        vinculo.textContent='Origem · '+(origem?dataFB(origem.data.slice(0,10))+' · '+origem.mercado:f.origemId);
+                        linha.firstElementChild.append(vinculo);
+                    }
                     if(f.automatica && !f.usoId){
                         const detalhe=document.createElement('div');
                         detalhe.textContent='Concessão automática · '+f.condicao;
@@ -1212,7 +1265,7 @@
             }
             function promocaoDaEntrada(e) {
                 navegarSecao('sec-freebets');
-                const existente=estado.freebets?.find(f=>f.automatica && f.origemId===e.id);
+                const existente=estado.freebets?.find(f=>f.origemId===e.id);
                 abrirFreebet(existente);
                 if(existente)return;
                 camposFB.casaId.value=e.casaId;
@@ -1257,6 +1310,11 @@
                 const f=Object.fromEntries(new FormData(cadastroFB));
                 const registros=estado.freebets ?? [];
                 if (registros.find(x=>x.id===f.id)!==originalFB) return alert('Registro alterado. Reabra a freebet.');
+                if(originalFB?.criadaNaEntrada){
+                    f.criadaNaEntrada=true;
+                    if(!originalFB.usoId && (f.casaId!==originalFB.casaId || f.origemId!==originalFB.origemId))
+                        return alert('Mantenha a conta e a origem da promoção criada nesta entrada.');
+                }
                 if(originalFB?.usoId){
                     const {descricao,obs}=f;
                     Object.assign(f,originalFB,{descricao,obs});
@@ -2215,6 +2273,35 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 });
             }
 
+            const promoAtiva=document.getElementById('promoAtiva');
+            const promoCampos=document.getElementById('promoCampos');
+            const promoValor=document.getElementById('promoValor');
+            const promoCondicao=document.getElementById('promoCondicao');
+            const promoVencimento=document.getElementById('promoVencimento');
+            function mostrarPromocao() {
+                const id=document.getElementById('entradaEditId').value;
+                const entrada=estado.entradas.find(e=>e.id===id);
+                const existentes=(estado.freebets??[]).filter(f=>id && f.origemId===id);
+                const gratis=document.getElementById('entradaCategoria').value==='RODADAS_GRATIS';
+                const permite=!gratis && !entrada?.freebet && !existentes.length;
+                document.getElementById('promoOrigem').hidden=gratis && !existentes.length;
+                document.getElementById('promoOpcao').style.display=permite?'':'none';
+                const resumo=existentes.map(f=>'Promoção vinculada · '+formatBRL(f.valor)+' · '+f.condicao+
+                    ' · '+dataFB(f.vencimento)+' · '+f.situacao);
+                if(entrada?.freebet)resumo.unshift('Freebet utilizada · '+formatBRL(entrada.stake)+' de crédito promocional');
+                document.getElementById('promoResumo').textContent=resumo.join(' / ');
+                promoCampos.disabled=promoCampos.hidden=!permite || !promoAtiva.checked;
+            }
+            function iniciarPromocao() {
+                promoAtiva.checked=false;
+                promoValor.value=promoVencimento.value='';
+                promoCondicao.selectedIndex=0;
+                mostrarPromocao();
+                document.querySelector('#modalEntrada > div').scrollTop=0;
+            }
+            promoAtiva.onchange=mostrarPromocao;
+            document.getElementById('entradaCategoria').addEventListener('change',mostrarPromocao);
+
             // Modais Entrada
             document.getElementById('btnAbrirEntrada').addEventListener('click', () => {
                 document.getElementById('entradaData').value = dataLocal();
@@ -2223,7 +2310,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('entradaStake').value = '150.00';
                 document.getElementById('entradaEditId').value = '';document.getElementById('entradaCategoria').value='AVULSA';
                 document.getElementById('tituloEntrada').textContent='Registrar Nova Entrada';document.getElementById('entradaResultado').value='PENDENTE';document.getElementById('entradaRetorno').value='';inicializarRetornoEntrada();
-                abrirModal('modalEntrada');
+                iniciarPromocao();abrirModal('modalEntrada');
             });
 
             document.getElementById('fecharModalEntrada').addEventListener('click', () => fecharModal('modalEntrada'));
@@ -2259,7 +2346,10 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 if(linkBilhete)nova.linkBilhete=linkBilhete;
                 const editada={...anterior,...nova};
                 if(!linkBilhete)delete editada.linkBilhete;
-                if(!gravarEntradaFB(editada))return;
+                const promo=promoCampos.disabled?null:{
+                    valor:promoValor.valueAsNumber,condicao:promoCondicao.value,vencimento:promoVencimento.value
+                };
+                if(!gravarEntradaFB(editada,promo))return;
                 renderizarTudo();
                 fecharModal('modalEntrada');
                 mostrarFeedback(editId ? "Entrada atualizada." : "Entrada registrada.");
@@ -2470,7 +2560,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             }
             menuToggle.onclick=()=>{if(window.matchMedia('(min-width: 768px)').matches)setSidebarExpanded(!sidebarExpanded);else toggleDrawer(true)};document.getElementById('closeDrawer').onclick=()=>toggleDrawer(false);backdrop.onclick=()=>toggleDrawer(false);document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();navegarSecao(a.dataset.nav);toggleDrawer(false)}));navegarSecao(location.hash.slice(1)||'sec-resumo');
             function editarEntrada(e) {
-                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';inicializarRetornoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';abrirModal('modalEntrada');
+                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';inicializarRetornoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';iniciarPromocao();abrirModal('modalEntrada');
             }
             let resultadoAnteriorLiquidacao;
             function abrirLiquidacao(e) {
@@ -2563,8 +2653,9 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                             throw Error('Confira disponibilidade, conta e valor integral da freebet.');
                         uso.freebetId=f.id;
                         next.freebets=estado.freebets.map(x=>x===f?revisarFB(f,{usoId:uso.id,situacao:'Utilizada'}):x);
-                        validarFreebets(next);
                     }
+                    rows.forEach((row,i)=>associarPromocao(next,entries[i],row.promocao));
+                    validarFreebets(next);
                     persistirEstado(next, 'acao');
                     window.dispatchEvent(new Event('arbitbet:local-change'));
                     renderizarTudo();

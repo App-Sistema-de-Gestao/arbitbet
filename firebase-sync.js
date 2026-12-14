@@ -201,16 +201,18 @@ function validarVinculosFreebets(result,base){
  }
  const origens=new Set();
  for(const f of result.freebets){
-  if(f.automatica){
+  if(f.automatica||f.criadaNaEntrada){
    if(origens.has(f.origemId)||!result.entradas.some(e=>e.id===f.origemId&&e.casaId===f.casaId))
     throw Error('Origem de promoção divergente ou duplicada. Sincronização pausada.');
+   origens.add(f.origemId);
+  }
+  if(f.automatica){
    const r=porId.get(f.origemId).resultado;
    const concede=r==='RED'||(f.condicao==='Sempre'&&['GREEN','GREEN_PA','MEIO_GREEN','MEIO_RED'].includes(r));
    const aguarda=['PENDENTE','CASHOUT'].includes(r)||(f.condicao==='Se perder'&&r==='MEIO_RED');
    const compativel=concede ? ['Recebida','Expirada','Utilizada','Liquidada'].includes(f.situacao)
      : f.situacao===(aguarda?'Prevista':'Não concedida');
    if(!compativel)throw Error('Resultado da origem incompatível com a promoção. Sincronização pausada.');
-   origens.add(f.origemId);
   }
   if(f.usoId){
    const uso=porId.get(f.usoId);
@@ -643,7 +645,7 @@ function estadoAposExcluir(cloud,entrada){
   const found=cloud.entradas.find(x=>x.id===entrada.id);
   if(!found||!equal(found,entrada))throw Error('Entrada ausente ou alterada na nuvem. Confira antes de excluir.');
   if(cloud.entradas.some(e=>e.freebetId && e.arbitragemId===found.arbitragemId) ||
-     cloud.freebets?.some(f=>f.automatica && f.origemId===found.id))
+     cloud.freebets?.some(f=>(f.automatica||f.criadaNaEntrada) && f.origemId===found.id))
     throw Error('Entrada vinculada a uma freebet. Exclusão bloqueada para preservar o histórico.');
   const next={...cloud,entradas:cloud.entradas.filter(x=>x.id!==entrada.id),revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
  return next;
