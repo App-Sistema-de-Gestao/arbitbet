@@ -263,6 +263,13 @@
     #fbCadastro label:has(input[type=date]) {grid-column:1/-1}
 }
 </style>
+<style>
+#modalEntrada > div {max-height:94dvh;overflow-y:auto}
+#promoCampos :is(input,select){display:block;width:100%;min-width:0;margin-top:4px;padding:8px;border:1px solid #263042;border-radius:10px;color:white;background:#1a1f2c;color-scheme:dark}
+#promoCampos label {min-width:0}
+#promoOrigem:has(:checked){border-color:#155e75}
+@media(max-width:380px){#promoCampos label{grid-column:1/-1}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -605,7 +612,8 @@
         <button id="fbNova" class="bg-neonGreen text-black font-bold rounded-xl px-4 py-2">+ Nova freebet</button>
     </div>
     <div id="fbCards" class="grid grid-cols-2 xl:grid-cols-5 gap-3 mt-4"></div>
-    <p class="my-3">Valores nominais não compõem o saldo. O resultado líquido informado nas liquidações é apenas para consulta e não gera lançamentos.</p>
+    <p class="my-3">Créditos promocionais não compõem o saldo. Operações vinculadas usam o resultado das entradas. Liquidações manuais são apenas informativas.</p>
+    <p id="fbAlertas" role="status" class="text-neonAmber mb-3"></p>
     <form id="fbFiltros" class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
         <label>Casa e titular<select name="casaId"></select></label>
         <label>Situação<select name="situacao"></select></label>
@@ -629,6 +637,8 @@
             <label>Valor nominal (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label>
             <label>Condição<select name="condicao"></select></label>
             <label class="col-span-2">Operação de origem<select name="origemId"></select></label>
+            <label class="col-span-2">Concessão<select name="automatica"><option value="nao">Atualizar manualmente</option><option value="sim">Automática pelo resultado da origem</option></select>
+            <small class="col-span-2">Se perder exige RED integral. Sempre aceita vitórias e perdas, inclusive parciais. Cashout e meia perda condicional exigem conferência. Anulação e reembolso não concedem crédito.</small>
             <label>Registro<input type="date" name="registro" required></label>
             <label>Recebimento<input type="date" name="recebimento"></label>
             <label>Vencimento<input type="date" name="vencimento"></label>
@@ -731,6 +741,26 @@
                     <div><label class="block text-xs text-slate-400 mb-1">Resultado</label><select id="entradaResultado" class="w-full bg-voidbg border border-darkborder rounded-xl px-2 py-2 text-sm text-white"><option value="PENDENTE">PENDENTE</option><option value="GREEN">GREEN</option><option value="GREEN_PA">GREEN PA</option><option value="MEIO_GREEN" class="text-neonGreen">MEIO GREEN</option><option value="MEIO_RED" class="text-neonRed">MEIO RED</option><option value="RED">RED</option><option value="CASHOUT">CASHOUT</option><option value="REEMBOLSO">REEMBOLSO</option></select></div>
                 </div>
 
+                <div id="promoOrigem" class="rounded-xl border border-darkborder bg-voidbg p-3 text-xs">
+                    <label id="promoOpcao" class="flex items-center gap-2 cursor-pointer font-semibold text-cyan-300">
+                        <input type="checkbox" id="promoAtiva" class="accent-cyan-400"> Esta entrada pode gerar uma freebet
+                    </label>
+                    <div id="promoResumo" class="text-cyan-300"></div>
+                    <fieldset id="promoCampos" hidden disabled class="mt-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="text-slate-300">Valor nominal (R$)
+                                <input id="promoValor" type="number" min="0.01" step="0.01" required placeholder="0,00">
+                            </label>
+                            <label class="text-slate-300">Vencimento
+                                <input id="promoVencimento" type="date" required>
+                            </label>
+                            <label class="col-span-2 text-slate-300">Condição promocional
+                                <select id="promoCondicao"><option>Se perder</option><option>Sempre</option><option>Recebimento manual</option></select>
+                            </label>
+                        </div>
+                        <p class="mt-2 text-slate-400">A promoção fica vinculada a esta entrada. Apenas a stake em dinheiro reserva saldo.</p>
+                    </fieldset>
+                </div>
                 <div id="entradaRetornoWrap" class="hidden"><label class="block text-xs text-slate-400 mb-1">Valor total recebido (R$)</label><input id="entradaRetorno" type="number" min="0" step="0.01" class="w-full bg-voidbg border border-darkborder rounded-xl px-3 py-2 text-sm mono text-white" placeholder="Ex.: 38.75" /></div>
                 <div class="bg-voidbg border border-darkborder rounded-xl p-3 flex items-center justify-between">
                     <span class="text-xs text-slate-400" id="previewLabelEntrada">Lucro potencial se GREEN:</span>
@@ -1029,7 +1059,80 @@
             const dataFB = d => d ? d.split('-').reverse().join('/') : '—';
             let originalFB;
 
-            function validarFreebets({freebets = [], casas}) {
+            function disponivelFB(f) {
+                return f.situacao==='Recebida' && (!f.vencimento || f.vencimento>=dataLocal()) &&
+                    (!f.recebimento || f.recebimento<=dataLocal()) && !f.usoId;
+            }
+            function revisarFB(f,alteracoes) {
+                const {historico,...anterior}=f;
+                return {...anterior,...alteracoes,alteradoEm:new Date().toISOString(),historico:[...historico,anterior]};
+            }
+            function aplicarPromocao(f,entrada) {
+                if(!f.automatica || !entrada || entrada.id!==f.origemId)return f;
+                if(entrada.casaId!==f.casaId)throw Error('A promoção está vinculada à conta de origem.');
+                const r=entrada.resultado;
+                const concedida=r==='RED' || (f.condicao==='Sempre' && ['GREEN','GREEN_PA','MEIO_GREEN','MEIO_RED'].includes(r));
+                const pendente=r==='PENDENTE' || r==='CASHOUT' || (f.condicao==='Se perder' && r==='MEIO_RED');
+                const situacao=pendente?'Prevista':concedida?'Recebida':'Não concedida';
+                if(f.usoId){
+                    if(!concedida)throw Error('A correção invalidaria uma freebet já utilizada. Confira a operação vinculada.');
+                    return f;
+                }
+                if(situacao===f.situacao)return f;
+                if(f.situacao==='Expirada' && concedida && f.vencimento && f.vencimento<dataLocal())return f;
+                const recebimento=concedida?dataLocal():'';
+                if(recebimento && f.vencimento && f.vencimento<recebimento)
+                    return revisarFB(f,{situacao:'Expirada',recebimento:''});
+                return revisarFB(f,{situacao,recebimento});
+            }
+            function atualizarOperacaoFB(novo,entrada) {
+                if(!novo.freebets)return novo;
+                const grupo=novo.entradas.filter(e=>entrada.arbitragemId && e.arbitragemId===entrada.arbitragemId);
+                const credito=grupo.find(e=>e.freebetId);
+                const freebets=novo.freebets.map(f=>{
+                    if(!credito || credito.freebetId!==f.id)return aplicarPromocao(f,entrada);
+                    const liquidada=grupo.every(e=>e.resultado!=='PENDENTE');
+                    const resultado=liquidada?grupo.reduce((s,e)=>s+Math.round(calcularPnlEntrada(e)*100),0)/100:null;
+                    // A versão compartilhada detecta liquidações concorrentes de pernas diferentes.
+                    return revisarFB(f,{situacao:liquidada?'Liquidada':'Utilizada',resultado,versaoUso:crypto.randomUUID()});
+                });
+                return {...novo,freebets};
+            }
+            function associarPromocao(novo,entrada,promo) {
+                if(!promo)return;
+                if(entrada.freebet || entrada.categoria==='RODADAS_GRATIS')
+                    throw Error('Uma entrada promocional exige uma aposta em dinheiro.');
+                if(novo.freebets?.some(f=>f.origemId===entrada.id))
+                    throw Error('Esta entrada já tem uma promoção. Consulte o Controle de Freebets.');
+                const {valor,condicao,vencimento}=promo;
+                if(!Number.isFinite(valor)||valor<=0||Math.round(valor*100)/100!==valor||
+                    !condicoesFB.includes(condicao)||!vencimento||vencimento<entrada.data.slice(0,10))
+                    throw Error('Confira o valor nominal, a condição e o vencimento da promoção.');
+                const f={
+                    id:crypto.randomUUID(),casaId:entrada.casaId,descricao:entrada.mercado,
+                    origemId:entrada.id,criadaNaEntrada:true,automatica:condicao!=='Recebimento manual',
+                    valor,condicao,vencimento,registro:dataLocal(),recebimento:'',situacao:'Prevista',
+                    resultado:null,obs:'',alteradoEm:new Date().toISOString(),historico:[]
+                };
+                novo.freebets=[...(novo.freebets??[]),aplicarPromocao(f,entrada)];
+            }
+
+            function gravarEntradaFB(nova,promo) {
+                const anterior=estado.entradas.find(e=>e.id===nova.id);
+                if(!promo && anterior && JSON.stringify(anterior)===JSON.stringify(nova))return true;
+                const entradas=estado.entradas.map(e=>e.id===nova.id?nova:e);
+                if(!anterior)entradas.push(nova);
+                try {
+                    const novo=atualizarOperacaoFB({...estado,entradas},nova);
+                    associarPromocao(novo,nova,promo);
+                    validarFreebets(novo);
+                    persistirEstado(novo,'acao');
+                } catch(erro){alert(erro.message);return false;}
+                window.dispatchEvent(new Event('arbitbet:local-change'));
+                return true;
+            }
+
+            function validarFreebets({freebets = [], casas, entradas}) {
                 const ids = new Set();
                 const data = d => typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
                     Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
@@ -1043,7 +1146,25 @@
                         (f.situacao==='Liquidada' ? dinheiro(f.resultado) : f.resultado===null);
                 }
                 if (!Array.isArray(freebets)) throw Error('Lista de freebets inválida.');
+                const usos=entradas.filter(e=>e.freebetId);
+                const origens=new Set();
+                for(const e of usos){
+                    const f=freebets.find(x=>x.id===e.freebetId);
+                    const grupo=entradas.filter(x=>x.arbitragemId===e.arbitragemId);
+                    const resultado=grupo.some(x=>x.resultado==='PENDENTE')?null:
+                        grupo.reduce((s,x)=>s+Math.round(calcularPnlEntrada(x)*100),0)/100;
+                    if(!f || grupo.length<2 || resultado!==f.resultado || f.usoId!==e.id || !e.freebet || !e.arbitragemId || e.tipoAposta!=='BACK' ||
+                        e.casaId!==f.casaId || e.stake!==f.valor ||
+                        usos.some(x=>x!==e && x.arbitragemId===e.arbitragemId))throw Error('Vínculo de freebet inconsistente.');
+                }
                 for (const f of freebets) {
+                    if(f.automatica || f.criadaNaEntrada){
+                        if(origens.has(f.origemId) || !entradas.some(e=>e.id===f.origemId && e.casaId===f.casaId))
+                            throw Error('Confira a origem. A promoção deve ter uma origem única e da mesma conta.');
+                        origens.add(f.origemId);
+                    }
+                    if(f.usoId && (!usos.some(e=>e.id===f.usoId && e.freebetId===f.id) ||
+                        !['Utilizada','Liquidada'].includes(f.situacao)))throw Error('Uso de freebet inválido.');
                     if (!valida(f) || ids.has(f.id) || !casas.some(c=>c.id===f.casaId) ||
                         !Array.isArray(f.historico) || !f.historico.every(h=>valida(h) && h.id===f.id && !('historico' in h)))
                         throw Error('Confira os dados da freebet, a conta e as datas de recebimento e vencimento.');
@@ -1070,6 +1191,12 @@
                 opcoesFB(filtrosFB.elements.casaId,contas,'Todas');
                 const q = Object.fromEntries(new FormData(filtrosFB));
                 const hoje = dataLocal();
+                const limite=new Date();
+                limite.setDate(limite.getDate()+3);
+                const ate=[limite.getFullYear(),String(limite.getMonth()+1).padStart(2,'0'),String(limite.getDate()).padStart(2,'0')].join('-');
+                const proximas=(estado.freebets??[]).filter(f=>disponivelFB(f)&&f.vencimento&&f.vencimento<=ate);
+                document.getElementById('fbAlertas').textContent=proximas.length ?
+                    'Vencimento em até 3 dias · '+proximas.map(f=>f.descricao+' ('+dataFB(f.vencimento)+')').join(' · '):'';
                 const situacao = f => f.situacao==='Recebida' && f.vencimento && f.vencimento<hoje ? 'Expirada' : f.situacao;
                 const intervalo = (d,a,b) => (!a || d>=a) && (!b || (d && d<=b));
                 const chave = q.ordem.slice(1);
@@ -1083,7 +1210,7 @@
                 const indicadores = [['Prevista','Previstas'],['Recebida','Disponíveis'],['Utilizada','Utilizadas'],
                     ['Expirada','Expiradas'],['Liquidada','Resultado realizado']];
                 document.getElementById('fbCards').innerHTML = indicadores.map(([s,nome])=>{
-                    const grupo = lista.filter(f=>situacao(f)===s);
+                    const grupo = lista.filter(f=>s==='Recebida'?disponivelFB(f):situacao(f)===s);
                     const centavos = grupo.reduce((total,f)=>total+Math.round(100*(s==='Liquidada'?f.resultado:f.valor)),0);
                     return `<div class="rounded-xl bg-voidbg border border-darkborder p-3">${nome} · ${grupo.length}
                         <strong class="block text-base mt-1 ${coresFB[s]}">${formatBRL(centavos/100)}</strong></div>`;
@@ -1100,12 +1227,32 @@
                         <div class="text-right">Nominal · ${formatBRL(f.valor)}<br>${s==='Liquidada'?'Realizado · '+formatBRL(f.resultado):''}</div>
                         <strong class="${coresFB[s]}">${s}</strong>
                         <button class="rounded-xl border border-darkborder text-white px-3 py-2">Ver / editar</button>`;
+                    if(f.usoId){
+                        const detalhe=document.createElement('div');
+                        detalhe.className='text-cyan-300';
+                        detalhe.textContent=s==='Liquidada'?'Conversão líquida · '+(100*f.resultado/f.valor).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%':'Aguardando liquidação do grupo';
+                        linha.firstElementChild.append(detalhe);
+                    }
+                    if(f.origemId){
+                        const origem=estado.entradas.find(e=>e.id===f.origemId);
+                        const vinculo=document.createElement('div');
+                        vinculo.textContent='Origem · '+(origem?dataFB(origem.data.slice(0,10))+' · '+origem.mercado:f.origemId);
+                        linha.firstElementChild.append(vinculo);
+                    }
+                    if(f.automatica && !f.usoId){
+                        const detalhe=document.createElement('div');
+                        detalhe.textContent='Concessão automática · '+f.condicao;
+                        linha.firstElementChild.append(detalhe);
+                    }
                     linha.querySelector('button').onclick=()=>abrirFreebet(f);
                     painel.append(linha);
                 }
             }
             function atualizarResultadoFB() {
-                const liquidada = camposFB.situacao.value==='Liquidada';
+                const auto=camposFB.automatica.value==='sim' && !originalFB?.usoId;
+                camposFB.situacao.disabled=auto || !!originalFB?.usoId;
+                camposFB.recebimento.disabled=auto || !!originalFB?.usoId;
+                const liquidada = !auto && camposFB.situacao.value==='Liquidada';
                 camposFB.resultado.parentElement.hidden=!liquidada;
                 camposFB.resultado.required=liquidada;
             }
@@ -1115,6 +1262,18 @@
                 if (originalFB?.origemId && originalFB.casaId===camposFB.casaId.value && !opcoes.some(([id])=>id===originalFB.origemId))
                     opcoes.push([originalFB.origemId,'Origem removida · '+originalFB.origemId]);
                 opcoesFB(camposFB.origemId,opcoes,'Sem operação vinculada');
+            }
+            function promocaoDaEntrada(e) {
+                navegarSecao('sec-freebets');
+                const existente=estado.freebets?.find(f=>f.origemId===e.id);
+                abrirFreebet(existente);
+                if(existente)return;
+                camposFB.casaId.value=e.casaId;
+                atualizarOrigensFB();
+                camposFB.origemId.value=e.id;
+                camposFB.descricao.value=e.mercado;
+                camposFB.automatica.value='sim';
+                atualizarResultadoFB();
             }
             function abrirFreebet(f) {
                 if (!estado.casas.length) return mostrarFeedback('Cadastre uma casa e titular antes de registrar a freebet.');
@@ -1126,6 +1285,8 @@
                 atualizarOrigensFB();
                 const dados = f ?? {id:crypto.randomUUID(),registro:dataLocal()};
                 for (const campo of cadastroFB.elements) if (campo.name) campo.value=dados[campo.name] ?? campo.value;
+                camposFB.automatica.value=f?.automatica?'sim':'nao';
+                for(const campo of cadastroFB.elements)if(campo.name)campo.disabled=!!f?.usoId && !['id','descricao','obs'].includes(campo.name);
                 atualizarResultadoFB();
                 document.getElementById('fbHistorico').textContent = f?.historico.length ?
                     [...f.historico].reverse().map(h=>[
@@ -1140,6 +1301,7 @@
             document.getElementById('fbCancelar').onclick=()=>dialogFB.close();
             camposFB.casaId.onchange=atualizarOrigensFB;
             camposFB.situacao.onchange=atualizarResultadoFB;
+            camposFB.automatica.onchange=atualizarResultadoFB;
             filtrosFB.oninput=renderizarFreebets;
             filtrosFB.onreset=()=>setTimeout(renderizarFreebets,0);
             filtrosFB.onsubmit=e=>e.preventDefault();
@@ -1148,6 +1310,23 @@
                 const f=Object.fromEntries(new FormData(cadastroFB));
                 const registros=estado.freebets ?? [];
                 if (registros.find(x=>x.id===f.id)!==originalFB) return alert('Registro alterado. Reabra a freebet.');
+                if(originalFB?.criadaNaEntrada){
+                    f.criadaNaEntrada=true;
+                    if(!originalFB.usoId && (f.casaId!==originalFB.casaId || f.origemId!==originalFB.origemId))
+                        return alert('Mantenha a conta e a origem da promoção criada nesta entrada.');
+                }
+                if(originalFB?.usoId){
+                    const {descricao,obs}=f;
+                    Object.assign(f,originalFB,{descricao,obs});
+                }else{
+                    f.automatica=f.automatica==='sim';
+                    if(f.automatica){
+                        f.situacao=originalFB?.automatica?originalFB.situacao:'Prevista';
+                        f.recebimento=originalFB?.automatica?originalFB.recebimento:'';
+                    }
+                    if(f.automatica && (!f.origemId || f.condicao==='Recebimento manual'))
+                        return alert('Escolha uma origem e a condição Se perder ou Sempre.');
+                }
                 f.valor=Number(f.valor);
                 f.resultado=f.situacao==='Liquidada'?Number(f.resultado):null;
                 f.alteradoEm=new Date().toISOString();
@@ -1156,8 +1335,9 @@
                     const {historico,...versao}=originalFB;
                     f.historico=[...historico,versao];
                 }
-                const novo={...estado,freebets:originalFB ? registros.map(x=>x===originalFB?f:x) : [...registros,f]};
                 try {
+                    const final=aplicarPromocao(f,estado.entradas.find(e=>e.id===f.origemId));
+                    const novo={...estado,freebets:originalFB ? registros.map(x=>x===originalFB?final:x) : [...registros,final]};
                     validarFreebets(novo);
                     persistirEstado(novo,'acao');
                 } catch (erro) { return alert('Não foi possível salvar. '+erro.message); }
@@ -1671,7 +1851,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         cell(row,dateParts.length===3?dateParts.reverse().join('/'):entrada.data||'','whitespace-nowrap text-slate-300');
                         const conta=cell(row,'','whitespace-nowrap');
                         const nome=document.createElement('div');
-                        nome.className='font-semibold text-white';nome.textContent=casa.nome;
+                        nome.className='font-semibold text-white';nome.innerHTML=renderNomeCasa(casa);
                         const titular=document.createElement('div');
                         titular.className='text-[11px] text-slate-400';titular.textContent=casa.conta;
                         conta.append(nome,titular);
@@ -1707,6 +1887,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         actions.append(resultado==='PENDENTE'
                             ?action('Finalizar','text-neonGreen',()=>abrirLiquidacao(entrada))
                             :action('Editar liquidação','text-neonGreen',()=>abrirLiquidacao(entrada),'fa-check'));
+                        if(!entrada.freebet)actions.append(action('Promoção de freebet','text-cyan-300',()=>promocaoDaEntrada(entrada),'fa-ticket'));
                         actions.append(remove);
                     }
                     atualizar();
@@ -1720,6 +1901,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('sec-grafico').parentElement.style.display=alvo==='sec-resumo'?'':'none';
                 document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===alvo;a.classList.toggle('text-neonGreen',active);a.classList.toggle('bg-emerald-500/10',active)});
                 if(alvo==='sec-resumo')requestAnimationFrame(renderizarGrafico);
+                if(alvo==='sec-freebets')renderizarFreebets();
                 window.scrollTo({top:0,behavior:'instant'});
             }
 
@@ -1768,7 +1950,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     tr.innerHTML = `
                         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${escapeHtml(dataFmt)}</td>
                         <td class="py-3 px-4 whitespace-nowrap">
-                            <div class="font-semibold text-white">${escapeHtml(casa.nome)}</div>
+                            <div class="font-semibold text-white">${renderNomeCasa(casa)}</div>
                             <div class="text-[11px] text-slate-400">${escapeHtml(casa.conta)}</div>
                         </td>
                         <td class="py-3 px-4 text-slate-200">${renderMercadoComLink(item)}</td>
@@ -2091,6 +2273,35 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 });
             }
 
+            const promoAtiva=document.getElementById('promoAtiva');
+            const promoCampos=document.getElementById('promoCampos');
+            const promoValor=document.getElementById('promoValor');
+            const promoCondicao=document.getElementById('promoCondicao');
+            const promoVencimento=document.getElementById('promoVencimento');
+            function mostrarPromocao() {
+                const id=document.getElementById('entradaEditId').value;
+                const entrada=estado.entradas.find(e=>e.id===id);
+                const existentes=(estado.freebets??[]).filter(f=>id && f.origemId===id);
+                const gratis=document.getElementById('entradaCategoria').value==='RODADAS_GRATIS';
+                const permite=!gratis && !entrada?.freebet && !existentes.length;
+                document.getElementById('promoOrigem').hidden=gratis && !existentes.length;
+                document.getElementById('promoOpcao').style.display=permite?'':'none';
+                const resumo=existentes.map(f=>'Promoção vinculada · '+formatBRL(f.valor)+' · '+f.condicao+
+                    ' · '+dataFB(f.vencimento)+' · '+f.situacao);
+                if(entrada?.freebet)resumo.unshift('Freebet utilizada · '+formatBRL(entrada.stake)+' de crédito promocional');
+                document.getElementById('promoResumo').textContent=resumo.join(' / ');
+                promoCampos.disabled=promoCampos.hidden=!permite || !promoAtiva.checked;
+            }
+            function iniciarPromocao() {
+                promoAtiva.checked=false;
+                promoValor.value=promoVencimento.value='';
+                promoCondicao.selectedIndex=0;
+                mostrarPromocao();
+                document.querySelector('#modalEntrada > div').scrollTop=0;
+            }
+            promoAtiva.onchange=mostrarPromocao;
+            document.getElementById('entradaCategoria').addEventListener('change',mostrarPromocao);
+
             // Modais Entrada
             document.getElementById('btnAbrirEntrada').addEventListener('click', () => {
                 document.getElementById('entradaData').value = dataLocal();
@@ -2099,7 +2310,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('entradaStake').value = '150.00';
                 document.getElementById('entradaEditId').value = '';document.getElementById('entradaCategoria').value='AVULSA';
                 document.getElementById('tituloEntrada').textContent='Registrar Nova Entrada';document.getElementById('entradaResultado').value='PENDENTE';document.getElementById('entradaRetorno').value='';inicializarRetornoEntrada();
-                abrirModal('modalEntrada');
+                iniciarPromocao();abrirModal('modalEntrada');
             });
 
             document.getElementById('fecharModalEntrada').addEventListener('click', () => fecharModal('modalEntrada'));
@@ -2133,8 +2344,12 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 if(linkDigitado&&!linkBilhete){alert('Informe um link HTTP ou HTTPS válido, sem credenciais no endereço.');return;}
                 const nova={categoria:anterior?.arbitragemId?anterior.categoria:document.getElementById('entradaCategoria').value,id:editId||'e_'+Date.now(),data:document.getElementById('entradaData').value,casaId:casaEscolhida,mercado:document.getElementById('entradaMercado').value.trim(),odd:gratis?null:oddEscolhida,stake:stakeEscolhida,resultado:resultadoEscolhido,retornoRecebido:retornoEscolhido,finalizadaEm:resultadoEscolhido==='PENDENTE'?undefined:(anterior?.finalizadaEm||new Date().toISOString())};
                 if(linkBilhete)nova.linkBilhete=linkBilhete;
-                if(anterior){Object.assign(anterior,nova);if(!linkBilhete)delete anterior.linkBilhete;}else estado.entradas.push(nova);
-                salvarEstado();
+                const editada={...anterior,...nova};
+                if(!linkBilhete)delete editada.linkBilhete;
+                const promo=promoCampos.disabled?null:{
+                    valor:promoValor.valueAsNumber,condicao:promoCondicao.value,vencimento:promoVencimento.value
+                };
+                if(!gravarEntradaFB(editada,promo))return;
                 renderizarTudo();
                 fecharModal('modalEntrada');
                 mostrarFeedback(editId ? "Entrada atualizada." : "Entrada registrada.");
@@ -2345,7 +2560,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
             }
             menuToggle.onclick=()=>{if(window.matchMedia('(min-width: 768px)').matches)setSidebarExpanded(!sidebarExpanded);else toggleDrawer(true)};document.getElementById('closeDrawer').onclick=()=>toggleDrawer(false);backdrop.onclick=()=>toggleDrawer(false);document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();navegarSecao(a.dataset.nav);toggleDrawer(false)}));navegarSecao(location.hash.slice(1)||'sec-resumo');
             function editarEntrada(e) {
-                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';inicializarRetornoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';abrirModal('modalEntrada');
+                document.getElementById('entradaEditId').value=e.id;document.getElementById('entradaCategoria').value=e.categoria||'NAO_CLASSIFICADA';document.getElementById('entradaData').value=e.data;document.getElementById('entradaCasa').value=e.casaId;document.getElementById('entradaMercado').value=e.mercado;document.getElementById('entradaLinkBilhete').value=e.linkBilhete||'';document.getElementById('entradaOdd').value=e.odd==null?'':Number(e.odd).toFixed(4);document.getElementById('entradaStake').value=e.stake;document.getElementById('entradaResultado').value=e.resultado;document.getElementById('entradaRetorno').value=e.retornoRecebido??'';inicializarRetornoEntrada();document.getElementById('tituloEntrada').textContent='Editar Entrada';iniciarPromocao();abrirModal('modalEntrada');
             }
             let resultadoAnteriorLiquidacao;
             function abrirLiquidacao(e) {
@@ -2401,10 +2616,12 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 const next=liquidacaoAtual(estado.entradas[index]);
                 if(resultadosComRetornoObrigatorio.includes(next.resultado)&&next.retornoRecebido===undefined){alert('Informe o valor efetivamente recebido.');return;}
                 if(next.retornoRecebido!==undefined&&(!Number.isFinite(next.retornoRecebido)||next.retornoRecebido<0)){alert('Informe um retorno válido.');return;}
-                estado.entradas[index]=next;
-                salvarEstado();renderizarTudo();fecharModal('modalLiquidar');mostrarFeedback('Resultado registrado e indicadores atualizados.');
+                if(!gravarEntradaFB(next))return;
+                renderizarTudo();fecharModal('modalLiquidar');mostrarFeedback('Resultado registrado e indicadores atualizados.');
             };
             window.arbitbetCalculadoras=Object.freeze({
+                disponiveis:casaId=>(estado.freebets??[]).filter(f=>f.casaId===casaId&&disponivelFB(f))
+                    .map(({id,descricao,valor,vencimento})=>({id,descricao,valor,vencimento})),
                 contas:()=>estado.casas.map(({id,nome,conta})=>({id,nome,conta})),
                 registrar(rows,horario='',dataPartida='',categoria='ARBITRAGEM'){
                     if(!['ARBITRAGEM','DUPLO_GREEN'].includes(categoria))throw Error('Modalidade inválida.');
@@ -2426,6 +2643,19 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     });
                     for(const [id,valor] of reservas)if(Math.round(valor*100)>Math.round(disponivelCasa(id)*100))throw Error('Saldo disponível insuficiente em '+obterCasaPorId(id).nome+'.');
                     const next={...estado,entradas:[...estado.entradas,...entries]};
+                    const vinculadas=rows.filter(r=>r.freebetId);
+                    if(vinculadas.length){
+                        if(vinculadas.length!==1 || rows.filter(r=>r.freebet).length!==1)
+                            throw Error('Use uma única freebet por operação vinculada.');
+                        const row=vinculadas[0], uso=entries[rows.indexOf(row)];
+                        const f=estado.freebets?.find(x=>x.id===row.freebetId);
+                        if(!row.freebet || !f || !disponivelFB(f) || f.casaId!==uso.casaId || uso.stake!==f.valor)
+                            throw Error('Confira disponibilidade, conta e valor integral da freebet.');
+                        uso.freebetId=f.id;
+                        next.freebets=estado.freebets.map(x=>x===f?revisarFB(f,{usoId:uso.id,situacao:'Utilizada'}):x);
+                    }
+                    rows.forEach((row,i)=>associarPromocao(next,entries[i],row.promocao));
+                    validarFreebets(next);
                     persistirEstado(next, 'acao');
                     window.dispatchEvent(new Event('arbitbet:local-change'));
                     renderizarTudo();

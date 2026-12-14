@@ -107,6 +107,7 @@ export async function mesclarSemPerdas(local) {
       }
       combinado[campo]=Array.from(mapa.values());
     }
+    validarVinculosFreebets(combinado);
     const ids=new Set(combinado.casas.map(c=>c.id));
     if(combinado.freebets.some(f=>!ids.has(f.casaId))||combinado.entradas.some(e=>!ids.has(e.casaId))||combinado.movimentacoes.some(m=>!ids.has(m.casaId)))throw new Error('Referências inválidas; sincronização cancelada.');
     if (!houveInclusao && snap.exists()) return {estado:combinado,revisao:atual.revisao||0,semAlteracoes:true};
@@ -189,6 +190,48 @@ function indexar(items,campo){
  for(const item of items){if(!item?.id||m.has(String(item.id)))throw Error('ID ausente ou duplicado: '+campo);m.set(String(item.id),item);}
  return m;
 }
+function validarVinculosFreebets(result,base){
+ const porId=new Map(result.entradas.map(e=>[e.id,e]));
+ const anteriores=new Map((base?.freebets??[]).map(f=>[f.id,f]));
+ // Comparar só os campos que alteram o resultado, ignorando a ordem das entradas.
+ function liquidacao(entradas,grupo){
+  return entradas.filter(e=>e.arbitragemId===grupo).map(e=>[
+   e.id,e.casaId,e.resultado,e.retornoRecebido,e.stake,e.odd,e.comissao,e.tipoAposta,e.freebet,e.freebetId
+  ]).sort((a,b)=>a[0].localeCompare(b[0]));
+ }
+ const origens=new Set();
+ for(const f of result.freebets){
+  if(f.automatica||f.criadaNaEntrada){
+   if(origens.has(f.origemId)||!result.entradas.some(e=>e.id===f.origemId&&e.casaId===f.casaId))
+    throw Error('Origem de promoção divergente ou duplicada. Sincronização pausada.');
+   origens.add(f.origemId);
+  }
+  if(f.automatica){
+   const r=porId.get(f.origemId).resultado;
+   const concede=r==='RED'||(f.condicao==='Sempre'&&['GREEN','GREEN_PA','MEIO_GREEN','MEIO_RED'].includes(r));
+   const aguarda=['PENDENTE','CASHOUT'].includes(r)||(f.condicao==='Se perder'&&r==='MEIO_RED');
+   const compativel=concede ? ['Recebida','Expirada','Utilizada','Liquidada'].includes(f.situacao)
+     : f.situacao===(aguarda?'Prevista':'Não concedida');
+   if(!compativel)throw Error('Resultado da origem incompatível com a promoção. Sincronização pausada.');
+  }
+  if(f.usoId){
+   const uso=porId.get(f.usoId);
+   if(!uso?.arbitragemId||uso.freebetId!==f.id||!uso.freebet||uso.casaId!==f.casaId||uso.stake!==f.valor)
+    throw Error('Freebet sem entrada de utilização válida. Sincronização pausada.');
+   const anterior=anteriores.get(f.id);
+   const grupo=result.entradas.filter(e=>e.arbitragemId===uso.arbitragemId);
+   const situacao=grupo.some(e=>e.resultado==='PENDENTE')?'Utilizada':'Liquidada';
+   if(grupo.length<2||situacao!==f.situacao||
+      (anterior?.usoId===f.usoId && anterior.versaoUso===f.versaoUso &&
+       !equal(liquidacao(base.entradas,uso.arbitragemId),liquidacao(result.entradas,uso.arbitragemId))))
+    throw Error('Liquidação divergente da freebet. Confira as entradas antes de sincronizar.');
+  }
+ }
+ for(const e of result.entradas){
+  if(e.freebetId&&!result.freebets.some(f=>f.id===e.freebetId&&f.usoId===e.id))
+   throw Error('Uso duplicado ou inválido de freebet. Sincronização pausada.');
+ }
+}
 export function conciliarTresVias(base,local,cloud){
  validarEstado(base); validarEstado(local); validarEstado(cloud);
  const result={};
@@ -208,6 +251,7 @@ export function conciliarTresVias(base,local,cloud){
   }
   result[campo]=[...merged.values()];
  }
+ validarVinculosFreebets(result,base);
  const casas=new Set(result.casas.map(x=>x.id));
  if(result.freebets.some(f=>!casas.has(f.casaId))||result.entradas.some(x=>!casas.has(x.casaId))||result.movimentacoes.some(x=>!casas.has(x.casaId)))throw Error('Referências inválidas. Sincronização pausada.');
  return result;
@@ -600,6 +644,9 @@ export async function corrigirMovimentacaoConfirmada(anterior, valor, confirmado
 function estadoAposExcluir(cloud,entrada){
   const found=cloud.entradas.find(x=>x.id===entrada.id);
   if(!found||!equal(found,entrada))throw Error('Entrada ausente ou alterada na nuvem. Confira antes de excluir.');
+  if(cloud.entradas.some(e=>e.freebetId && e.arbitragemId===found.arbitragemId) ||
+     cloud.freebets?.some(f=>(f.automatica||f.criadaNaEntrada) && f.origemId===found.id))
+    throw Error('Entrada vinculada a uma freebet. Exclusão bloqueada para preservar o histórico.');
   const next={...cloud,entradas:cloud.entradas.filter(x=>x.id!==entrada.id),revisao:cloud.revisao+1,atualizadoEm:new Date().toISOString()};
  return next;
 }
