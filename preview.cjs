@@ -2,16 +2,21 @@
 const fs = require('node:fs');
 fs.mkdirSync('public',{recursive:true});
 for(const nome of ['calculadoras.html','icon-192.png','icon-512.png','manifest.webmanifest']) fs.copyFileSync(nome,'public/'+nome);
+const revisao = 'preparacao/bets365-neudson-revisao.json';
+const exclusivos = ['firebase-ui.js','firebase-sync.js','sw.js'];
 if (process.env.VERCEL_ENV === 'production') {
     fs.mkdirSync('public/preparacao',{recursive:true});
-    const revisao = 'preparacao/bets365-neudson-revisao.json';
     fs.copyFileSync(revisao,'public/'+revisao);
-    for (const nome of ['index.html','firebase-ui.js','firebase-sync.js','sw.js']) {
+    for (const nome of ['index.html',...exclusivos]) {
         fs.copyFileSync(nome,'public/'+nome);
     }
     process.exit(0);
 }
 
+// Uma prévia pode reutilizar a pasta de saída da produção.
+for (const nome of [...exclusivos, revisao, 'index.html']) {
+    fs.rmSync('public/'+nome,{force:true});
+}
 const hoje = new Date();
 const data = dias => new Date(+hoje + dias*86400000).toISOString().slice(0,10);
 const casas = ['Ana','Bruno'].map((conta,i)=>({id:'demo'+i,nome:'Casa Teste '+(i+1),conta,bancaInicial:0}));
