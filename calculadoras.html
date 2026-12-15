@@ -74,19 +74,19 @@
 .results-panel #status { margin: 10px 0 0; padding: 7px 10px; font-size: 13px; text-align: center; }
 .results-panel #status:empty, .results-panel #metrics:empty { display: none; }
 .results-panel #metrics {
-  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px 18px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px;
   margin: 0 0 18px; padding: 20px 0 14px; border-bottom: 1px solid var(--results-line);
   text-align: center; font-variant-numeric: tabular-nums;
 }
-.result-metric { grid-column: span 2; }
-.result-metric.principal { grid-column: span 3; }
-.result-metric strong { font-size: 16px; line-height: 1.12; }
-.result-metric.principal strong { font-size: clamp(24px, 3.7vw, 38px); }
+.result-metric strong { font-size: clamp(16px, 3.5vw, 28px); line-height: 1.12; white-space: nowrap; }
+.result-freebet { color: #22d3ee; font-weight: 700; }
+.result-freebet small { margin-top: 2px; font-weight: 400; }
 .result-metric small { margin-top: 4px; text-transform: uppercase; letter-spacing: .045em; font-size: 11px; }
 .results-panel table { min-width: 525px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .results-panel thead { background: #19392e; }
 .results-panel thead th { color: #e8fff2; text-transform: uppercase; letter-spacing: .025em; }
-.results-panel td, .results-panel th { text-align: right; padding: 11px 10px; }
+.results-panel :is(td, th):last-child { text-align: right; }
+.results-panel td, .results-panel th { text-align: center; padding: 11px 10px; }
 .results-panel td:first-child, .results-panel th:first-child { text-align: left; }
 .results-panel tbody th { color: #edf3fa; font-weight: 650; }
 .results-panel tbody th small { margin-top: 3px; font-size: 11px; font-weight: 400; }
@@ -95,7 +95,7 @@
 .results-panel .results-actions { justify-content: center; margin: 14px 0 8px; }
 @media (max-width: 600px) {
   .results-panel .results-actions > button { flex: 1 1 auto; }
-  .results-panel #metrics { gap: 10px 6px; }
+  .results-panel #metrics { gap: 10px 12px; }
 }
 .promo-box{margin-top:8px;padding:10px;border-radius:12px;border:1px solid #155e75;background:#0b0e14}
 .promo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
@@ -267,14 +267,20 @@ function renderResultRow(row,index,coefficient,stake,profit){
   const fields=[
     [coefficient.final.toFixed(4),''],
     [coefficient.c?fmt(coefficient.c*100)+'%':'—',''],
-    [brl(stake),row.fixed||row.done?'result-stake-fixed':''],
+    [brl(stake),row.free?'result-freebet':row.fixed||row.done?'result-stake-fixed':'',row.free],
     [row.type==='LAY'?brl(stake*coefficient.cost):'—',''],
     [brl(profit),profit>0?'green':profit<0?'red':'muted']
   ];
-  for(const [value,className] of fields){
+  for(const [value,className,freebet] of fields){
     const cell=document.createElement('td');
     cell.textContent=value;
     cell.className=className;
+    if(freebet){
+      const note=document.createElement('small');
+      note.className='green';
+      note.textContent='(Freebet)';
+      cell.append(note);
+    }
     tr.append(cell);
   }
   $('results').append(tr);
@@ -292,7 +298,7 @@ function renderMetrics(total,avg,freebetStake){
     ['Total investido',brl(total),'principal',''],
     ['ROI médio',percentage(avg,total,true),'principal',total?tone(avg):'muted']
   ];
-  if(freebetStake)metrics.push(['ROI freebet',percentage(avg,freebetStake),'secondary',tone(avg)]);
+  if(freebetStake)metrics.push(['ROI freebet',percentage(avg,freebetStake,true),'principal',avg<0?'red':'result-freebet']);
   for(const [label,value,size,color] of metrics){
     const metric=document.createElement('div');
     metric.className='result-metric '+size;
