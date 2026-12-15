@@ -49,6 +49,11 @@ async function testar() {
         const salvar = () => page.locator('#fbCadastro button').last().click();
         const editar = () => page.locator('#fbLista button').first().click();
         const cards = () => page.locator('#fbCards strong').allTextContents();
+        const card = page.locator('#listaCasas > div').first();
+        const credito = card.locator('span').filter({hasText:/^FREEBET/});
+        assert.equal(await credito.textContent(),'FREEBET');
+        assert.match(await credito.locator('..').textContent(),/0,00/);
+        assert.equal(await card.locator('[data-casa-editar] button').textContent(),'✎ Editar');
         await page.click('#fbNova');
         await campo('casaId').selectOption('sim');
         await campo('origemId').selectOption('origem');
@@ -63,6 +68,9 @@ async function testar() {
             if(indice===4) await campo('resultado').fill('31.45');
             await salvar();
             assert.match((await cards())[indice],indice===4?/31,45/:/100,00/);
+            const rotulo = indice===1?'FREEBET GANHA':indice===2?'FREEBET EM USO':'FREEBET';
+            assert.equal(await credito.textContent(),rotulo);
+            assert.match(await credito.locator('..').textContent(),indice===4?/\s0,00/:/100,00/);
             const {freebets,...financeiro} = await dados();
             assert.deepEqual(financeiro,legado);
             assert.equal(freebets.length,1);

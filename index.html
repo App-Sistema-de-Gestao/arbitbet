@@ -1370,6 +1370,7 @@
                     persistirEstado(novo,'acao');
                 } catch (erro) { return alert('Não foi possível salvar. '+erro.message); }
                 dialogFB.close();
+                renderizarCasas();
                 window.dispatchEvent(new Event('arbitbet:local-change'));
                 renderizarFreebets();
                 mostrarFeedback('Freebet salva.');
@@ -1552,6 +1553,18 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 return String(texto ?? '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '');
             }
 
+            function bonusCasa(casaId) {
+                let disponivel = 0, emUso = 0;
+                for (const f of estado.freebets ?? []) {
+                    if (f.casaId !== casaId) continue;
+                    if (f.situacao === 'Utilizada') emUso += Number(f.valor);
+                    else if (disponivelFB(f)) disponivel += Number(f.valor);
+                }
+                if (emUso) return { rotulo: 'FREEBET EM USO', valor: emUso, cor: 'text-amber-300' };
+                if (disponivel) return { rotulo: 'FREEBET GANHA', valor: disponivel, cor: 'text-neonGreen' };
+                return { rotulo: 'FREEBET', valor: 0, cor: 'text-white' };
+            }
+
             function renderizarCasas() {
                 const container = document.getElementById('listaCasas');
                 const emLista = modoCasas === 'lista';
@@ -1594,6 +1607,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                     const movimentos = estado.movimentacoes.filter(m => m.casaId === casa.id);
                     const depositos = formatBRL(movimentos.filter(m => m.tipo === 'DEPOSITO').reduce((total, m) => total + Number(m.valor), 0));
                     const saques = formatBRL(movimentos.filter(m => m.tipo === 'SAQUE').reduce((total, m) => total + Number(m.valor), 0));
+                    const bonus = emLista ? null : bonusCasa(casa.id);
                     const pnl = formatPnlBRL(pnlCasa);
                     const classePnl = pnlCasa >= 0 ? 'status-green' : 'status-red';
                     const indicador = abertas ? `<span class="status-pending rounded-full px-1.5 py-0.5 text-[10px] font-semibold" title="Entradas pendentes"><span class="sr-only">Entradas pendentes: </span>${abertas}</span>` : '';
@@ -1638,28 +1652,45 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                                 </span>
                             </div>
                         </div>
-                        <div class="pt-2.5 border-t border-darkborder grid grid-cols-2 gap-2 text-xs mono"><div><span class="block text-[10px] text-slate-500 uppercase">Depósitos</span><span class="text-neonGreen">${depositos}</span></div><div><span class="block text-[10px] text-slate-500 uppercase">Saques</span><span class="text-white">${saques}</span></div></div>
-                        <div class="pt-2.5 border-t border-darkborder flex items-end justify-between text-xs mono">
+                        <div class="pt-2.5 border-t border-darkborder grid grid-cols-2 gap-2 items-center text-xs mono">
+                            <div>
+                                <span class="block text-[10px] text-slate-500 uppercase">Depósitos</span>
+                                <span class="text-neonGreen">${depositos}</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="block text-[10px] text-slate-500 uppercase">${bonus.rotulo}</span>
+                                <span class="font-bold ${bonus.cor}">${formatBRL(bonus.valor)}</span>
+                            </div>
+                        </div>
+                        <div class="pt-2.5 border-t border-darkborder grid grid-cols-2 gap-2 items-center text-xs mono">
+                            <div>
+                                <span class="block text-[10px] text-slate-500 uppercase">Saques</span>
+                                <span class="text-white">${saques}</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="block text-[10px] text-slate-500 uppercase">Saldo em aberto</span>
+                                <span class="text-amber-300">${formatBRL(reservado)}</span>
+                            </div>
+                        </div>
+                        <div class="pt-2.5 border-t border-darkborder grid grid-cols-2 gap-2 items-center text-xs mono">
                             <div>
                                 <span class="block text-[10px] text-slate-500 uppercase">Saldo Atual</span>
                                 <span class="text-sm font-bold text-white">${formatBRL(saldoAtual)}</span>
                             </div>
-                            ${reservado > 0 ? `<div class="text-right">
-                                <span class="block text-[10px] text-slate-500 uppercase">Saldo em aberto</span>
-                                <span class="text-amber-300">${formatBRL(reservado)}</span>
-                            </div>` : ''}
+                            <div class="text-right" data-casa-editar></div>
                         </div>
                     `;
                     const editar = document.createElement('button');
                     editar.type = 'button';
                     editar.className = 'text-xs text-sky-300 border border-sky-500/40 rounded-lg '
-                        + (emLista ? 'h-8 w-8' : 'py-2');
+                        + (emLista ? 'h-8 w-8' : 'px-3 py-1 font-sans');
                     if (emLista) {
                         editar.setAttribute('aria-label', 'Editar casa / conta');
                         editar.title = 'Editar casa / conta';
                         editar.innerHTML = '<i class="fa-solid fa-pen" aria-hidden="true"></i>';
                     } else {
-                        editar.textContent = '✎ Editar casa / conta';
+                        editar.setAttribute('aria-label', 'Editar casa / conta');
+                        editar.textContent = '✎ Editar';
                     }
                     editar.addEventListener('click', () => {
                         document.getElementById('casaEditId').value = casa.id;
@@ -1671,7 +1702,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                         document.getElementById('tituloCasa').textContent = 'Editar Casa / Conta';
                         abrirModal('modalCasa');
                     });
-                    (emLista ? card.querySelector('[data-casa-saldo]') : card).appendChild(editar);
+                    card.querySelector(emLista ? '[data-casa-saldo]' : '[data-casa-editar]').appendChild(editar);
                     container.appendChild(card);
                 });
             }
@@ -1929,6 +1960,7 @@ el('painelProgressoTexto').textContent=p.estado==='Meta batida'?'Meta atingida!'
                 document.getElementById('sec-grafico').parentElement.style.display=alvo==='sec-resumo'?'':'none';
                 document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===alvo;a.classList.toggle('text-neonGreen',active);a.classList.toggle('bg-emerald-500/10',active)});
                 if(alvo==='sec-resumo')requestAnimationFrame(renderizarGrafico);
+                if(alvo==='sec-casas' || alvo==='sec-resumo')renderizarCasas();
                 if(alvo==='sec-freebets')renderizarFreebets();
                 window.scrollTo({top:0,behavior:'instant'});
             }
