@@ -636,9 +636,10 @@
             <label class="col-span-2">Descrição da promoção<input name="descricao" required maxlength="200" pattern=".*\S.*"></label>
             <label>Valor nominal (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label>
             <label>Condição<select name="condicao"></select></label>
-            <label class="col-span-2">Operação de origem<select name="origemId"></select></label>
+            <label class="col-span-2">Operação de origem (opcional)<select name="origemId"></select></label>
             <label class="col-span-2">Concessão<select name="automatica"><option value="nao">Atualizar manualmente</option><option value="sim">Automática pelo resultado da origem</option></select>
-            <small class="col-span-2">Se perder exige RED integral. Sempre aceita vitórias e perdas, inclusive parciais. Cashout e meia perda condicional exigem conferência. Anulação e reembolso não concedem crédito.</small>
+            <small id="fbAvisoManual" class="col-span-2 text-cyan-300" hidden>Para bônus semanais, mensais ou por volume, escolha “Sem operação vinculada”. Use “Recebida” quando a casa já tiver liberado o crédito.</small>
+            <small id="fbAvisoAutomatico" class="col-span-2">Se perder exige RED integral. Sempre aceita vitórias e perdas, inclusive parciais. Cashout e meia perda condicional exigem conferência. Anulação e reembolso não concedem crédito.</small>
             <label>Registro<input type="date" name="registro" required></label>
             <label>Recebimento<input type="date" name="recebimento"></label>
             <label>Vencimento<input type="date" name="vencimento"></label>
@@ -1249,6 +1250,11 @@
                 }
             }
             function atualizarResultadoFB() {
+                const manual=camposFB.condicao.value==='Recebimento manual';
+                if(manual)camposFB.automatica.value='nao';
+                camposFB.automatica.disabled=manual || !!originalFB?.usoId;
+                document.getElementById('fbAvisoManual').hidden=!manual;
+                document.getElementById('fbAvisoAutomatico').hidden=manual;
                 const auto=camposFB.automatica.value==='sim' && !originalFB?.usoId;
                 camposFB.situacao.disabled=auto || !!originalFB?.usoId;
                 camposFB.recebimento.disabled=auto || !!originalFB?.usoId;
@@ -1279,6 +1285,7 @@
                 if (!estado.casas.length) return mostrarFeedback('Cadastre uma casa e titular antes de registrar a freebet.');
                 originalFB=f;
                 cadastroFB.reset();
+                recebimentoSugerido=false;
                 cadastroFB.querySelector('h3').textContent=f?'Consultar e editar freebet':'Nova freebet';
                 opcoesFB(camposFB.casaId,contasFB(),'Selecione uma conta');
                 camposFB.casaId.value=f?.casaId ?? '';
@@ -1300,7 +1307,28 @@
             document.getElementById('fbNova').onclick=()=>abrirFreebet();
             document.getElementById('fbCancelar').onclick=()=>dialogFB.close();
             camposFB.casaId.onchange=atualizarOrigensFB;
-            camposFB.situacao.onchange=atualizarResultadoFB;
+            let recebimentoSugerido=false;
+            camposFB.recebimento.onchange=()=>{recebimentoSugerido=false;};
+            camposFB.situacao.onchange=()=>{
+                if(recebimentoSugerido && camposFB.situacao.value==='Prevista')camposFB.recebimento.value='';
+                recebimentoSugerido=false;
+                atualizarResultadoFB();
+            };
+            camposFB.condicao.onchange=()=>{
+                if(!originalFB && camposFB.condicao.value==='Recebimento manual'){
+                    if(camposFB.automatica.value==='sim')camposFB.origemId.value='';
+                    if(camposFB.situacao.value==='Prevista'){
+                        camposFB.situacao.value='Recebida';
+                        recebimentoSugerido=!camposFB.recebimento.value;
+                        camposFB.recebimento.value ||= dataLocal();
+                    }
+                }else if(recebimentoSugerido){
+                    camposFB.situacao.value='Prevista';
+                    camposFB.recebimento.value='';
+                    recebimentoSugerido=false;
+                }
+                atualizarResultadoFB();
+            };
             camposFB.automatica.onchange=atualizarResultadoFB;
             filtrosFB.oninput=renderizarFreebets;
             filtrosFB.onreset=()=>setTimeout(renderizarFreebets,0);
@@ -1319,13 +1347,13 @@
                     const {descricao,obs}=f;
                     Object.assign(f,originalFB,{descricao,obs});
                 }else{
-                    f.automatica=f.automatica==='sim';
+                    f.automatica=f.condicao!=='Recebimento manual' && f.automatica==='sim';
                     if(f.automatica){
                         f.situacao=originalFB?.automatica?originalFB.situacao:'Prevista';
                         f.recebimento=originalFB?.automatica?originalFB.recebimento:'';
                     }
-                    if(f.automatica && (!f.origemId || f.condicao==='Recebimento manual'))
-                        return alert('Escolha uma origem e a condição Se perder ou Sempre.');
+                    if(f.automatica && !f.origemId)
+                        return alert('Selecione a operação de origem para a concessão automática ou escolha Recebimento manual.');
                 }
                 f.valor=Number(f.valor);
                 f.resultado=f.situacao==='Liquidada'?Number(f.resultado):null;
